@@ -420,7 +420,12 @@ export default function ManufacturerPickerDropdown<T extends PickerItem>({
         autoFocus
         // Put the caret after a character typed on the closed trigger, so the next keystroke appends.
         onFocus={(e) => e.currentTarget.setSelectionRange(search.length, search.length)}
-        onChange={(e) => setSearch(e.target.value)}
+        // New text means new rows; drop the old highlight so it (and aria-activedescendant) can't point at a row that's gone.
+        onChange={(e) => {
+          setSearch(e.target.value)
+          setHoverPath([])
+          setActiveDepth(0)
+        }}
         onClick={(e) => e.stopPropagation()}
       />
     )
