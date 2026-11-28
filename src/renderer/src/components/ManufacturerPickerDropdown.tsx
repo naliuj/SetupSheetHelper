@@ -10,6 +10,9 @@ export interface PickerItem {
   manufacturer: string | null
 }
 
+const CLEAR_KEY = '__clear'
+const CUSTOM_KEY = '__custom'
+
 interface MenuNode<T extends PickerItem> {
   key: string
   label: string
@@ -217,11 +220,19 @@ export default function ManufacturerPickerDropdown<T extends PickerItem>({
     // closure rather than a ref, so the listener must be re-created whenever they change —
     // otherwise arrow-key presses after the first would act on a stale hoverPath.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, hoverPath, activeDepth, search])
+  }, [open, hoverPath, activeDepth, search, tree, searchResults, groupResults])
 
   /** `restoreFocus`: the menu (and its search box) unmounts on close, so a keyboard close would
    *  leave focus on the page body; hand it back to the trigger. Not for a click elsewhere, which
    *  focuses what was clicked. */
+  // Arrow keys can walk past the bottom of a long list; keep the highlighted rows in view.
+  useEffect(() => {
+    if (!open) return
+    containerRef.current
+      ?.querySelectorAll('.picker-menu-row.hovered')
+      .forEach((el) => el.scrollIntoView({ block: 'nearest' }))
+  }, [open, hoverPath])
+
   function close(restoreFocus = true): void {
     if (restoreFocus && containerRef.current?.contains(document.activeElement)) triggerRef.current?.focus()
     setOpen(false)
@@ -256,9 +267,31 @@ export default function ManufacturerPickerDropdown<T extends PickerItem>({
     return nodes
   }
 
+  // "No Mic" and "Custom…" sit above the tree's top level, so the arrow keys reach them as rows there.
+  const actionRows: MenuNode<T>[] = [
+    ...(clearLabel ? [{ key: CLEAR_KEY, label: clearLabel }] : []),
+    ...(onCustom ? [{ key: CUSTOM_KEY, label: 'Custom…' }] : [])
+  ]
+
+  function hoverActionRow(key: string): void {
+    if (hoverPath[0] === key && hoverPath.length === 1) return
+    setHoverPath([key])
+    setActiveDepth(0)
+  }
+
+  function pickClear(): void {
+    onSelect(null)
+    close()
+  }
+
+  function pickCustom(): void {
+    close()
+    onCustom?.()
+  }
+
   function handleTreeKeyDown(e: KeyboardEvent): void {
     if (!open) return
-    const nodes = nodesAtDepth(activeDepth)
+    const nodes = activeDepth === 0 ? [...actionRows, ...tree] : nodesAtDepth(activeDepth)
 
     if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
       if (nodes.length === 0) return
@@ -304,7 +337,11 @@ export default function ManufacturerPickerDropdown<T extends PickerItem>({
       const currentNode = nodes.find((n) => n.key === hoverPath[activeDepth])
       if (!currentNode) return
       e.preventDefault()
-      if (currentNode.item) {
+      if (currentNode.key === CLEAR_KEY) {
+        pickClear()
+      } else if (currentNode.key === CUSTOM_KEY) {
+        pickCustom()
+      } else if (currentNode.item) {
         handleLeafClick(currentNode.item)
       } else if (currentNode.children && currentNode.children.length > 0) {
         const firstChild = currentNode.children[0]
@@ -315,11 +352,23 @@ export default function ManufacturerPickerDropdown<T extends PickerItem>({
   }
 
   function handleSearchKeyDown(e: KeyboardEvent): void {
-    if (!searchResults || searchResults.length === 0) return
+    // Walk the rows actually shown: with searchGroups that is one row per model across pools, not
+    // the raw items, or the highlight never lands and Enter picks a row the user can't see.
+    const rows = groupResults
+      ? groupResults.map((group) => ({
+          key: `search-${group.key}`,
+          pick: () => {
+            if (group.disabled) return
+            onSelect(group.pick.id)
+            close()
+          }
+        }))
+      : (searchResults ?? []).map((item) => ({ key: `search-${item.id}`, pick: () => handleLeafClick(item) }))
+    if (rows.length === 0) return
     if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown' && e.key !== 'Enter') return
     e.preventDefault()
 
-    const keys = searchResults.map((item) => `search-${item.id}`)
+    const keys = rows.map((row) => row.key)
     const currentIndex = keys.indexOf(hoverPath[0])
 
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
@@ -335,9 +384,7 @@ export default function ManufacturerPickerDropdown<T extends PickerItem>({
       return
     }
 
-    const targetIndex = currentIndex === -1 ? 0 : currentIndex
-    const item = searchResults[targetIndex]
-    if (item) handleLeafClick(item)
+    rows[currentIndex === -1 ? 0 : currentIndex].pick()
   }
 
   function renderSearchRow(): React.ReactNode {
@@ -449,22 +496,18 @@ export default function ManufacturerPickerDropdown<T extends PickerItem>({
         {depth === 0 && renderSearchRow()}
         {depth === 0 && clearLabel && (
           <div
-            className={`picker-menu-row ${selectedId == null ? 'selected' : ''}`}
-            onClick={() => {
-              onSelect(null)
-              close()
-            }}
+            className={`picker-menu-row ${hoveredKey === CLEAR_KEY ? 'hovered' : ''} ${selectedId == null ? 'selected' : ''}`}
+            onMouseMove={() => hoverActionRow(CLEAR_KEY)}
+            onClick={pickClear}
           >
             <span>{clearLabel}</span>
           </div>
         )}
         {depth === 0 && onCustom && (
           <div
-            className="picker-menu-row"
-            onClick={() => {
-              close()
-              onCustom()
-            }}
+            className={`picker-menu-row ${hoveredKey === CUSTOM_KEY ? 'hovered' : ''}`}
+            onMouseMove={() => hoverActionRow(CUSTOM_KEY)}
+            onClick={pickCustom}
           >
             <span>Custom…</span>
           </div>
@@ -485,7 +528,10 @@ export default function ManufacturerPickerDropdown<T extends PickerItem>({
                 else rowRefs.current.delete(`${depth}:${node.key}`)
               }}
               className={`picker-menu-row ${isHovered ? 'hovered' : ''} ${atCapacity ? 'disabled' : ''} ${isSelected ? 'selected' : ''}`}
-              onMouseEnter={() => {
+              // Move, not enter: a submenu that opens under a resting pointer would otherwise take the
+              // highlight (and the arrow keys' depth) away from the keyboard.
+              onMouseMove={() => {
+                if (hoverPath[depth] === node.key && activeDepth === depth) return
                 setHoverAtDepth(depth, node.key)
                 setActiveDepth(depth)
               }}
@@ -548,6 +594,11 @@ export default function ManufacturerPickerDropdown<T extends PickerItem>({
           }
         }}
         onKeyDown={(e) => {
+          if (!open && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) {
+            e.preventDefault()
+            setOpen(true)
+            return
+          }
           // Type-to-search: a printable key on the closed, focused trigger opens straight into search.
           if (open || e.key.length !== 1 || e.key === ' ' || e.metaKey || e.ctrlKey || e.altKey) return
           e.preventDefault()
