@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { byManufacturerThenModel, stripManufacturerPrefix } from '@shared/utils/manufacturerPrefix'
 import Icon from '@renderer/components/Icon'
@@ -62,6 +62,10 @@ interface Props<T extends PickerItem> {
 // and the hint ellipsised down to nothing useful.
 const MENU_WIDTH = 280
 const MENU_MAX_HEIGHT = 320
+
+/** Keys carry spaces and punctuation (manufacturer names); escape every non-id character as _hex_ so
+ *  the result is a valid DOM id and two different keys can never collapse to the same one. */
+const idPart = (key: string): string => key.replace(/[^A-Za-z0-9-]/g, (c) => `_${c.charCodeAt(0).toString(16)}_`)
 
 /** One submenu per manufacturer, ignoring case so "Shure" and "shure" share one. Sorting first
  *  puts the submenus and their models in order; blank manufacturers sort last, under "Other". */
@@ -156,6 +160,10 @@ export default function ManufacturerPickerDropdown<T extends PickerItem>({
   const triggerRef = useRef<HTMLButtonElement>(null)
   const containerRef = useRef<HTMLDivElement>(null)
   const rowRefs = useRef<Map<string, HTMLDivElement>>(new Map())
+  // useId prefix keeps ids unique across the many dropdowns on one page.
+  const uid = useId()
+  const rowId = (depth: number, key: string): string => `${uid}-${depth}-${idPart(key)}`
+  const listId = (depth: number): string => `${uid}-list-${depth}`
 
   const selectedItem = useMemo(() => items.find((i) => i.id === selectedId) ?? null, [items, selectedId])
 
@@ -394,6 +402,20 @@ export default function ManufacturerPickerDropdown<T extends PickerItem>({
         type="text"
         className="picker-menu-search"
         placeholder="Search…"
+        role="combobox"
+        aria-label="Search"
+        aria-expanded="true"
+        aria-autocomplete="list"
+        aria-controls={listId(searchResults ? 0 : activeDepth)}
+        aria-activedescendant={
+          searchResults
+            ? hoverPath[0]
+              ? rowId(0, hoverPath[0])
+              : undefined
+            : hoverPath[activeDepth]
+              ? rowId(activeDepth, hoverPath[activeDepth])
+              : undefined
+        }
         value={search}
         autoFocus
         // Put the caret after a character typed on the closed trigger, so the next keystroke appends.
@@ -413,6 +435,10 @@ export default function ManufacturerPickerDropdown<T extends PickerItem>({
     return (
       <div
         key={key}
+        id={rowId(0, key)}
+        role="option"
+        aria-selected={isSelected}
+        aria-disabled={atCapacity || undefined}
         className={`picker-menu-row ${isHighlighted ? 'hovered' : ''} ${atCapacity ? 'disabled' : ''} ${isSelected ? 'selected' : ''}`}
         onClick={() => {
           if (!atCapacity) handleLeafClick(item)
@@ -439,6 +465,10 @@ export default function ManufacturerPickerDropdown<T extends PickerItem>({
     return (
       <div
         key={`search-${group.key}`}
+        id={rowId(0, `search-${group.key}`)}
+        role="option"
+        aria-selected={isSelected}
+        aria-disabled={group.disabled || undefined}
         className={`picker-menu-row ${isHighlighted ? 'hovered' : ''} ${group.disabled ? 'disabled' : ''} ${
           isSelected ? 'selected' : ''
         }`}
@@ -470,20 +500,31 @@ export default function ManufacturerPickerDropdown<T extends PickerItem>({
         style={{ position: 'fixed', top: pos.top, left: pos.left, width: MENU_WIDTH, maxHeight: MENU_MAX_HEIGHT }}
       >
         {renderSearchRow()}
-        {rowCount === 0 ? (
-          <div className="picker-menu-row-hint" style={{ padding: '6px 8px' }}>
-            No matches
-          </div>
-        ) : groupResults ? (
-          groupResults.map((group) => renderGroupRow(group, hoverPath[0] === `search-${group.key}`))
-        ) : (
-          searchResults!.map((item) => renderItemRow(item, `search-${item.id}`, hoverPath[0] === `search-${item.id}`))
-        )}
+        {/* display: contents keeps the rows laid out as direct children of the panel, while the
+            listbox stays a sibling of the search input rather than its parent. */}
+        <div role="listbox" id={listId(0)} style={{ display: 'contents' }}>
+          {rowCount === 0 ? (
+            // The live region in the main return announces this; hide the visible copy from readers.
+            <div className="picker-menu-row-hint" style={{ padding: '6px 8px' }} aria-hidden="true">
+              No matches
+            </div>
+          ) : groupResults ? (
+            groupResults.map((group) => renderGroupRow(group, hoverPath[0] === `search-${group.key}`))
+          ) : (
+            searchResults!.map((item) => renderItemRow(item, `search-${item.id}`, hoverPath[0] === `search-${item.id}`))
+          )}
+        </div>
       </div>
     )
   }
 
-  function renderLevel(nodes: MenuNode<T>[], depth: number, anchor: Rect, mode: 'below' | 'right'): React.ReactNode {
+  function renderLevel(
+    nodes: MenuNode<T>[],
+    depth: number,
+    anchor: Rect,
+    mode: 'below' | 'right',
+    label?: string
+  ): React.ReactNode {
     const pos = clampPosition(anchor, mode)
     const hoveredKey = hoverPath[depth]
 
@@ -494,61 +535,81 @@ export default function ManufacturerPickerDropdown<T extends PickerItem>({
         style={{ position: 'fixed', top: pos.top, left: pos.left, width: MENU_WIDTH, maxHeight: MENU_MAX_HEIGHT }}
       >
         {depth === 0 && renderSearchRow()}
-        {depth === 0 && clearLabel && (
-          <div
-            className={`picker-menu-row ${hoveredKey === CLEAR_KEY ? 'hovered' : ''} ${selectedId == null ? 'selected' : ''}`}
-            onMouseMove={() => hoverActionRow(CLEAR_KEY)}
-            onClick={pickClear}
-          >
-            <span>{clearLabel}</span>
-          </div>
-        )}
-        {depth === 0 && onCustom && (
-          <div
-            className={`picker-menu-row ${hoveredKey === CUSTOM_KEY ? 'hovered' : ''}`}
-            onMouseMove={() => hoverActionRow(CUSTOM_KEY)}
-            onClick={pickCustom}
-          >
-            <span>Custom…</span>
-          </div>
-        )}
-        {nodes.map((node) => {
-          const isLeaf = !!node.item
-          const isHovered = hoveredKey === node.key
-          const used = isLeaf ? usedByOthers(node.item!) : 0
-          const quantity = isLeaf ? getQuantity(node.item!) : 1
-          const atCapacity = isLeaf && atCapacityFor(node.item!)
-          const isSelected = isLeaf && node.item!.id === selectedId
-
-          return (
+        {/* Rows get their own listbox (display: contents, so layout is unchanged) because level 0's
+            search input can't be a child of one. */}
+        <div role="listbox" id={listId(depth)} aria-label={label} style={{ display: 'contents' }}>
+          {depth === 0 && clearLabel && (
             <div
-              key={node.key}
-              ref={(el) => {
-                if (el) rowRefs.current.set(`${depth}:${node.key}`, el)
-                else rowRefs.current.delete(`${depth}:${node.key}`)
-              }}
-              className={`picker-menu-row ${isHovered ? 'hovered' : ''} ${atCapacity ? 'disabled' : ''} ${isSelected ? 'selected' : ''}`}
-              // Move, not enter: a submenu that opens under a resting pointer would otherwise take the
-              // highlight (and the arrow keys' depth) away from the keyboard.
-              onMouseMove={() => {
-                if (hoverPath[depth] === node.key && activeDepth === depth) return
-                setHoverAtDepth(depth, node.key)
-                setActiveDepth(depth)
-              }}
-              onClick={() => {
-                if (isLeaf && !atCapacity) handleLeafClick(node.item!)
-              }}
+              id={rowId(0, CLEAR_KEY)}
+              role="option"
+              aria-selected={selectedId == null}
+              className={`picker-menu-row ${hoveredKey === CLEAR_KEY ? 'hovered' : ''} ${selectedId == null ? 'selected' : ''}`}
+              onMouseMove={() => hoverActionRow(CLEAR_KEY)}
+              onClick={pickClear}
             >
-              <span title={node.label}>{node.label}</span>
-              {showUsage && isLeaf && quantity > 1 && (
-                <span className="picker-menu-row-suffix">
-                  {used}/{quantity} in use
-                </span>
-              )}
-              {!isLeaf && <span className="picker-menu-row-caret">›</span>}
+              <span>{clearLabel}</span>
             </div>
-          )
-        })}
+          )}
+          {depth === 0 && onCustom && (
+            <div
+              id={rowId(0, CUSTOM_KEY)}
+              role="option"
+              aria-selected={false}
+              className={`picker-menu-row ${hoveredKey === CUSTOM_KEY ? 'hovered' : ''}`}
+              onMouseMove={() => hoverActionRow(CUSTOM_KEY)}
+              onClick={pickCustom}
+            >
+              <span>Custom…</span>
+            </div>
+          )}
+          {nodes.map((node) => {
+            const isLeaf = !!node.item
+            const isHovered = hoveredKey === node.key
+            const used = isLeaf ? usedByOthers(node.item!) : 0
+            const quantity = isLeaf ? getQuantity(node.item!) : 1
+            const atCapacity = isLeaf && atCapacityFor(node.item!)
+            const isSelected = isLeaf && node.item!.id === selectedId
+
+            return (
+              <div
+                key={node.key}
+                id={rowId(depth, node.key)}
+                role="option"
+                aria-selected={isSelected}
+                aria-disabled={atCapacity || undefined}
+                aria-haspopup={isLeaf ? undefined : 'listbox'}
+                aria-expanded={isLeaf ? undefined : isHovered}
+                ref={(el) => {
+                  if (el) rowRefs.current.set(`${depth}:${node.key}`, el)
+                  else rowRefs.current.delete(`${depth}:${node.key}`)
+                }}
+                className={`picker-menu-row ${isHovered ? 'hovered' : ''} ${atCapacity ? 'disabled' : ''} ${isSelected ? 'selected' : ''}`}
+                // Move, not enter: a submenu that opens under a resting pointer would otherwise take the
+                // highlight (and the arrow keys' depth) away from the keyboard.
+                onMouseMove={() => {
+                  if (hoverPath[depth] === node.key && activeDepth === depth) return
+                  setHoverAtDepth(depth, node.key)
+                  setActiveDepth(depth)
+                }}
+                onClick={() => {
+                  if (isLeaf && !atCapacity) handleLeafClick(node.item!)
+                }}
+              >
+                <span title={node.label}>{node.label}</span>
+                {showUsage && isLeaf && quantity > 1 && (
+                  <span className="picker-menu-row-suffix">
+                    {used}/{quantity} in use
+                  </span>
+                )}
+                {!isLeaf && (
+                  <span className="picker-menu-row-caret" aria-hidden="true">
+                    ›
+                  </span>
+                )}
+              </div>
+            )
+          })}
+        </div>
       </div>
     )
 
@@ -559,7 +620,7 @@ export default function ManufacturerPickerDropdown<T extends PickerItem>({
         const rowEl = rowRefs.current.get(`${depth}:${hoveredKey}`)
         const rect = rowEl?.getBoundingClientRect()
         if (rect) {
-          nested = renderLevel(hoveredNode.children, depth + 1, rect, 'right')
+          nested = renderLevel(hoveredNode.children, depth + 1, rect, 'right', hoveredNode.label)
         }
       }
     }
@@ -586,6 +647,8 @@ export default function ManufacturerPickerDropdown<T extends PickerItem>({
         ref={triggerRef}
         type="button"
         className="picker-trigger"
+        aria-haspopup="listbox"
+        aria-expanded={open}
         onClick={() => {
           if (open) {
             close()
@@ -615,6 +678,9 @@ export default function ManufacturerPickerDropdown<T extends PickerItem>({
         triggerRef.current &&
         createPortal(
           <div ref={containerRef}>
+            <div className="visually-hidden" role="status">
+              {searchResults && (groupResults ? groupResults.length : searchResults.length) === 0 ? 'No matches' : ''}
+            </div>
             {searchResults
               ? renderSearchResults(triggerRef.current.getBoundingClientRect())
               : renderLevel(tree, 0, triggerRef.current.getBoundingClientRect(), 'below')}
