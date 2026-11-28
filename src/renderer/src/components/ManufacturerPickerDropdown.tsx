@@ -10,6 +10,9 @@ export interface PickerItem {
   manufacturer: string | null
 }
 
+const CLEAR_KEY = '__clear'
+const CUSTOM_KEY = '__custom'
+
 interface MenuNode<T extends PickerItem> {
   key: string
   label: string
@@ -264,9 +267,31 @@ export default function ManufacturerPickerDropdown<T extends PickerItem>({
     return nodes
   }
 
+  // "No Mic" and "Custom…" sit above the tree's top level, so the arrow keys reach them as rows there.
+  const actionRows: MenuNode<T>[] = [
+    ...(clearLabel ? [{ key: CLEAR_KEY, label: clearLabel }] : []),
+    ...(onCustom ? [{ key: CUSTOM_KEY, label: 'Custom…' }] : [])
+  ]
+
+  function hoverActionRow(key: string): void {
+    if (hoverPath[0] === key && hoverPath.length === 1) return
+    setHoverPath([key])
+    setActiveDepth(0)
+  }
+
+  function pickClear(): void {
+    onSelect(null)
+    close()
+  }
+
+  function pickCustom(): void {
+    close()
+    onCustom?.()
+  }
+
   function handleTreeKeyDown(e: KeyboardEvent): void {
     if (!open) return
-    const nodes = nodesAtDepth(activeDepth)
+    const nodes = activeDepth === 0 ? [...actionRows, ...tree] : nodesAtDepth(activeDepth)
 
     if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
       if (nodes.length === 0) return
@@ -312,7 +337,11 @@ export default function ManufacturerPickerDropdown<T extends PickerItem>({
       const currentNode = nodes.find((n) => n.key === hoverPath[activeDepth])
       if (!currentNode) return
       e.preventDefault()
-      if (currentNode.item) {
+      if (currentNode.key === CLEAR_KEY) {
+        pickClear()
+      } else if (currentNode.key === CUSTOM_KEY) {
+        pickCustom()
+      } else if (currentNode.item) {
         handleLeafClick(currentNode.item)
       } else if (currentNode.children && currentNode.children.length > 0) {
         const firstChild = currentNode.children[0]
@@ -467,22 +496,18 @@ export default function ManufacturerPickerDropdown<T extends PickerItem>({
         {depth === 0 && renderSearchRow()}
         {depth === 0 && clearLabel && (
           <div
-            className={`picker-menu-row ${selectedId == null ? 'selected' : ''}`}
-            onClick={() => {
-              onSelect(null)
-              close()
-            }}
+            className={`picker-menu-row ${hoveredKey === CLEAR_KEY ? 'hovered' : ''} ${selectedId == null ? 'selected' : ''}`}
+            onMouseMove={() => hoverActionRow(CLEAR_KEY)}
+            onClick={pickClear}
           >
             <span>{clearLabel}</span>
           </div>
         )}
         {depth === 0 && onCustom && (
           <div
-            className="picker-menu-row"
-            onClick={() => {
-              close()
-              onCustom()
-            }}
+            className={`picker-menu-row ${hoveredKey === CUSTOM_KEY ? 'hovered' : ''}`}
+            onMouseMove={() => hoverActionRow(CUSTOM_KEY)}
+            onClick={pickCustom}
           >
             <span>Custom…</span>
           </div>
