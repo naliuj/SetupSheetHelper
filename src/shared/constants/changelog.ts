@@ -467,5 +467,13 @@ export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
       'PDF and spreadsheet exports print the bands one after another or start a new page (or sheet) for each band, and they can mark the changes between bands too.',
       'Typing a letter on a gear dropdown now opens it with a search for that letter, and the gear lists are sorted by model number (KM 84 before KM 184). The add-source row stays at the top of the sheet while you scroll. Stereo mics such as the Royer SF-24 now count as 2 in the Berklee inventories, Studio 1 now lists its Neve 1073 and 1084 preamps, and Studio 3\u2019s Neve 1084 counts as 2 channels. Fixes: setups made in the evening get that day\u2019s date instead of the next day\u2019s, multi-line notes keep their line breaks in the PDF, duplicating or dragging rows keeps stereo pairs together, and choosing Later on an update prompt stops it from coming back every two hours.'
     ]
+  },
+  {
+    version: '1.24.1',
+    date: '2026-11-28',
+    highlights: [
+      '\u2318L now steps through Table, Layout and Patchbay Mode in turn, instead of only switching between two of them. It skips Layout Mode when the room has no floor plan or the floor plan is in its own window.',
+      'Gear dropdowns work fully from the keyboard: press \u2193 to open one, use the arrow keys to move through the list or your search results (including No Mic and Custom\u2026), and press Return to pick. Escape closes the dropdown and leaves you on it, and VoiceOver now reads each choice as you move.'
+    ]
   }
 ]
