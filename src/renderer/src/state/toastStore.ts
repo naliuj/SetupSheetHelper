@@ -5,6 +5,9 @@ const AUTO_DISMISS_MS = 5000
 interface ToastState {
   message: string | null
   onUndo: (() => void) | null
+  /** Text for screen readers only (no visible toast); see Toast's second live region. */
+  announcement: string
+  announce(text: string): void
   show(message: string, onUndo?: () => void): void
   dismiss(): void
 }
@@ -18,6 +21,10 @@ export const useToastStore = create<ToastState>((set) => {
   return {
     message: null,
     onUndo: null,
+    announcement: '',
+    announce(text) {
+      set({ announcement: text })
+    },
     show(message, onUndo) {
       if (timer) clearTimeout(timer)
       set({ message, onUndo: onUndo ?? null })
