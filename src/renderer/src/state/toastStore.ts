@@ -5,6 +5,9 @@ const AUTO_DISMISS_MS = 5000
 interface ToastState {
   message: string | null
   onUndo: (() => void) | null
+  /** Text for screen readers only (no visible toast); see Toast's second live region. */
+  announcement: string
+  announce(text: string): void
   show(message: string, onUndo?: () => void): void
   dismiss(): void
 }
@@ -18,6 +21,11 @@ export const useToastStore = create<ToastState>((set) => {
   return {
     message: null,
     onUndo: null,
+    announcement: '',
+    announce(text) {
+      // The same text twice in a row wouldn't change the region, so nothing would be read; vary it.
+      set((s) => ({ announcement: s.announcement === text ? `${text}\u00a0` : text }))
+    },
     show(message, onUndo) {
       if (timer) clearTimeout(timer)
       set({ message, onUndo: onUndo ?? null })

@@ -15,6 +15,7 @@ import { useToastStore } from '@renderer/state/toastStore'
 export default function Toast(): JSX.Element {
   const message = useToastStore((s) => s.message)
   const onUndo = useToastStore((s) => s.onUndo)
+  const announcement = useToastStore((s) => s.announcement)
   const dismiss = useToastStore((s) => s.dismiss)
   // The toast's Undo re-inserts rows into whichever sheet is open, so it must not outlive the
   // editor that showed it — leaving for Home or another setup would land the rows there.
@@ -24,6 +25,10 @@ export default function Toast(): JSX.Element {
     <>
       <div className="visually-hidden" role="status" aria-live="polite" aria-atomic="true">
         {message ? `${message.replace(/\.$/, '')}${onUndo ? '. Undo available.' : '.'}` : ''}
+      </div>
+      {/* Announce-only text (e.g. a Cmd+L mode change); separate so it never replays after a toast. */}
+      <div className="visually-hidden" role="status" aria-live="polite" aria-atomic="true">
+        {announcement}
       </div>
       {message && (
         <div className="toast">

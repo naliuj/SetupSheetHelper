@@ -211,6 +211,11 @@ export default function ManufacturerPickerDropdown<T extends PickerItem>({
         close()
         return
       }
+      // Focus goes back to the trigger synchronously; the default Tab then moves on from there.
+      if (e.key === 'Tab') {
+        close()
+        return
+      }
       if (searchResults) {
         handleSearchKeyDown(e)
       } else {

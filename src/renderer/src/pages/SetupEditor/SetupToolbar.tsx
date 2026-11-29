@@ -496,13 +496,18 @@ export default function SetupToolbar({
    *  out, or no room layout yet), so the shortcut never stalls on the upload prompt; the Layout
    *  button still shows that prompt. */
   async function requestNextMode(): Promise<void> {
-    if (mode === 'layout') return onToggleMode('patchbay')
-    if (mode === 'patchbay') return onToggleMode('table')
+    // onToggleMode is synchronous and cannot be refused, so announcing right after it is safe.
+    const go = (next: EditorMode): void => {
+      onToggleMode(next)
+      useToastStore.getState().announce(`${next === 'patchbay' ? 'Patchbay' : next === 'layout' ? 'Layout' : 'Table'} Mode`)
+    }
+    if (mode === 'layout') return go('patchbay')
+    if (mode === 'patchbay') return go('table')
     const currentSetupId = setupStoreApi.getState().setupId
     if (!isPoppedOutNow(currentSetupId) && studioId) {
-      if (await window.api.layoutFile.getEffectiveForSetup(currentSetupId, studioId)) return onToggleMode('layout')
+      if (await window.api.layoutFile.getEffectiveForSetup(currentSetupId, studioId)) return go('layout')
     }
-    onToggleMode('patchbay')
+    go('patchbay')
   }
 
   async function requestToggleMode(): Promise<void> {
