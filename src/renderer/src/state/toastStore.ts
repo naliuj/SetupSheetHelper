@@ -23,7 +23,8 @@ export const useToastStore = create<ToastState>((set) => {
     onUndo: null,
     announcement: '',
     announce(text) {
-      set({ announcement: text })
+      // The same text twice in a row wouldn't change the region, so nothing would be read; vary it.
+      set((s) => ({ announcement: s.announcement === text ? `${text}\u00a0` : text }))
     },
     show(message, onUndo) {
       if (timer) clearTimeout(timer)
