@@ -244,7 +244,7 @@ async function exportXlsx(setup, name) {
 console.log('\nSpreadsheet')
 {
   const wb = await exportXlsx(setupWith([formatted, plainRow], LONG_NOTES), 'notes.xlsx')
-  check('sheets', wb.worksheets.map((ws) => ws.name), ['Notes', 'Session Notes'])
+  check('no separate notes sheet', wb.worksheets.map((ws) => ws.name), ['Notes'])
   const sheet = wb.worksheets[0]
   const notesCol = COLUMNS.indexOf('notes') + 1
   const rich = sheet.getRow(2).getCell(notesCol).value
@@ -265,18 +265,32 @@ console.log('\nSpreadsheet')
   check('and keep the colored row\'s text color', rich.richText.every((r) => r.font.color?.argb === 'FFFFFFFF'), true)
   check('plain notes stay a plain string', sheet.getRow(3).getCell(notesCol).value, 'Snare top, 2 * 3 [Building Office]')
 
-  const notes = wb.getWorksheet('Session Notes')
-  const values = []
-  notes.eachRow((r) => values.push(r.values.slice(1).map((v) => (v?.richText ? v.richText.map((t) => t.text).join('') : v))))
-  check('the heading comes first, in bold', [values[0][0], notes.getCell('A1').value.richText[0].font.bold], ['Plan', true])
-  check('checklist items carry boxes', values.filter((v) => /^[☐☑] /.test(v[0] ?? '')).map((v) => v[0]), ['☐ Check SM57', '☑ Tune drums'])
-  check('numbered items carry numbers', values.filter((v) => /^\d\. /.test(v[0] ?? '')).map((v) => v[0]), ['1. Line check', '2. Soundcheck'])
-  check('table cells are separate columns', values.find((v) => v[0] === 'Ch'), ['Ch', 'Mic', 'Notes'])
-  check('table rows follow', values.find((v) => v[0] === '12'), ['12', 'KM184', 'row 12'])
+  const textOf = (v) => (v?.richText ? v.richText.map((t) => t.text).join('') : v ?? '')
+  const rows = []
+  sheet.eachRow((r, n) => rows.push({ n, values: r.values.slice(1).map(textOf), height: r.height }))
+  const label = rows.find((r) => r.values[0] === 'Session notes')
+  check('a label one blank row under the data', label?.n, 5)
+  check('the header row is still the frozen row 1', [sheet.views[0].ySplit, rows[0].values[0]], [1, 'Source name'])
+  const after = rows.filter((r) => r.n > label.n)
+  const first = sheet.getCell(label.n + 1, 1)
+  check('the notes text starts with the bold heading', [textOf(first.value).split('\n')[0], first.value.richText[0].font.bold], ['Plan', true])
+  check('text cells span every column', sheet.getCell(label.n + 1, COLUMNS.length).isMerged, true)
+  const firstText = textOf(first.value)
+  check('lists stay in the text cell, one item per line', ['☐ Check SM57\n☑ Tune drums', '1. Line check\n2. Soundcheck\n    • nested bullet'].every((t) => firstText.includes(t)), true)
+  const quote = first.value.richText.find((t) => t.text.includes('Quiet'))
+  check('quotes are gray italic', [quote.font.italic, quote.font.color?.argb], [true, 'FF6B6B6B'])
+  const textCells = after.filter((r) => sheet.getCell(r.n, 1).isMerged && !r.values.includes('Ch'))
+  check('long notes split into several cells', textCells.length > 1, true)
+  check('no row passes Excel\'s height limit', after.every((r) => (r.height ?? 0) <= 409), true)
+  check('every text cell sets its height', textCells.every((r) => r.height > 15), true)
+  const header = after.find((r) => r.values[0] === 'Ch')
+  check('table cells are separate columns', header.values.slice(0, 3), ['Ch', 'Mic', 'Notes'])
+  check('the table header is bold and bordered', [sheet.getCell(header.n, 1).value.richText[0].font.bold, !!sheet.getCell(header.n, 2).border?.top], [true, true])
+  check('table rows follow', after.find((r) => r.values[0] === '12').values.slice(0, 3), ['12', 'KM184', 'row 12'])
 }
 {
   const wb = await exportXlsx(setupWith([plainRow], '  '), 'empty.xlsx')
-  check('no Session Notes sheet without notes', wb.worksheets.map((ws) => ws.name), ['Notes'])
+  check('no notes rows without notes', wb.worksheets[0].rowCount, 2)
 }
 
 if (process.env.KEEP) console.log(`\nFiles kept in ${dir}`)
