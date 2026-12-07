@@ -117,6 +117,9 @@ const THIN = { style: 'thin' as const }
 /** Excel caps a row at 409pt, so a notes cell starts a new one before it gets that tall. */
 const MAX_CELL_HEIGHT = 400
 const QUOTE_FONT: CellFont = { italic: true, color: { argb: 'FF6B6B6B' } }
+/** Lighter than the gray that marks a changed cell (FFD9D9D9), so the two don't blur together. */
+const BAND_FILL = 'FFE7E7E7'
+const BAND_NOTE_FONT: CellFont = { size: 11, color: { argb: 'FF595959' } }
 const LINK_FONT: CellFont = { underline: true, color: { argb: 'FF0563C1' } }
 
 /** Rough row height (pt) for wrapped text in a cell `width` Excel units wide. Excel and Numbers
@@ -320,6 +323,7 @@ export async function exportSetupSpreadsheet(input: ExportSetupSpreadsheetInput)
   const bandOf = bandIndexes(setup.items)
   const marks = input.markBandChanges && hasBands(setup.items) ? bandChangeMarks(setup.items) : null
   const columnKeys = new Set(columns.map((c) => c.key))
+  const totalWidth = columns.reduce((sum, c) => sum + c.width, 0)
 
   /** A merged row across the whole width, as the band heading and notes use. */
   const addWideRow = (sheet: ExcelJS.Worksheet, text: string, font: Partial<ExcelJS.Font>): void => {
@@ -343,13 +347,26 @@ export async function exportSetupSpreadsheet(input: ExportSetupSpreadsheetInput)
     return sheet
   }
 
-  /** A divider becomes a bold band heading across the whole width, its notes in a row under it. */
+  /** A divider becomes one shaded bar across the whole width, as in the PDF: a heavier line on
+   *  top, the band's title in bold and its notes in gray under it, in the same cell. */
   const addBandRows = (sheet: ExcelJS.Worksheet, divider: SetupItem): void => {
-    const lines: Array<[string, Partial<ExcelJS.Font>]> = [
-      [bandTitle(divider, bandOf[setup.items.indexOf(divider)]), { bold: true }]
-    ]
-    if (divider.notes?.trim()) lines.push([divider.notes.trim(), { italic: true }])
-    for (const [text, font] of lines) addWideRow(sheet, text, font)
+    const title = bandTitle(divider, bandOf[setup.items.indexOf(divider)])
+    const note = divider.notes?.trim()
+    const titleFont: CellFont = { ...RICH_TEXT_BASE, bold: true, size: 13 }
+    const row = sheet.addRow([title])
+    const cell = row.getCell(1)
+    if (note) {
+      cell.value = { richText: [{ text: title, font: titleFont }, { text: `\n${note}`, font: { ...RICH_TEXT_BASE, ...BAND_NOTE_FONT } }] }
+    }
+    cell.font = titleFont
+    cell.alignment = { wrapText: true, vertical: 'top' }
+    for (let c = 1; c <= columns.length; c++) {
+      row.getCell(c).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: BAND_FILL } }
+      row.getCell(c).border = { top: { style: 'medium' } }
+    }
+    if (columns.length > 1) sheet.mergeCells(row.number, 1, row.number, columns.length)
+    const noteLines = (note ?? '').split('\n').filter(() => !!note).map((text) => ({ text, size: 11 }))
+    row.height = Math.min(409, textHeight([{ text: title, size: 13 }, ...noteLines], totalWidth))
   }
 
   const addItemRow = (worksheet: ExcelJS.Worksheet, item: SetupItem): void => {
