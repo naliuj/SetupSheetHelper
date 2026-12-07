@@ -2405,3 +2405,33 @@ table.data-table td.band-new-source input {
   font-size: 13px;
   line-height: 1.5;
 }
+
+/* Row notes are markdown. While the Notes input isn't focused and the note has formatting, its
+   text is hidden and .note-display draws the formatted version in the same spot; clicks pass
+   through to the input, so focus, Tab and editing are the input's own. */
+.note-cell {
+  position: relative;
+  display: block;
+}
+
+.note-cell.formatted input:not(:focus) {
+  color: transparent;
+}
+
+.note-display {
+  position: absolute;
+  inset: 0;
+  /* the input's 1px border plus its 4px 6px padding */
+  padding: 5px 7px;
+  /* Chromium's default input font size, which the Notes input keeps */
+  font-size: 13.3333px;
+  pointer-events: none;
+  white-space: pre;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--color-text);
+}
+
+.note-cell input:focus + .note-display {
+  display: none;
+}
