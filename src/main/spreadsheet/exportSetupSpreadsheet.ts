@@ -24,6 +24,7 @@ import { isHexColor, readableTextColor } from '@shared/constants/swatches'
 import { layoutPixelsToPoints } from '@shared/constants/roomLayout'
 import { PATCHBAY_RENDER_SCALE } from '@shared/types/patchbay'
 import { pngSize } from './pngSize'
+import { hasFormatting, inlineRuns, plainText, type Run } from '@shared/utils/markdown'
 
 /** OOXML measures a drawing's extent in EMU, and exceljs's `ext` is in the 96-dpi "pixel" it
  *  multiplies by 9525 to get there. An app convention it is not — which is why it lives here
@@ -100,6 +101,15 @@ function hexToArgb(hex: string): string {
 }
 
 const sheetNames = (workbook: ExcelJS.Workbook): string[] => workbook.worksheets.map((ws) => ws.name)
+
+const isStyled = (r: Run): boolean => !!(r.bold || r.italic || r.strike || r.underline)
+
+const runFont = (r: Run): Partial<ExcelJS.Font> => ({
+  ...(r.bold ? { bold: true } : {}),
+  ...(r.italic ? { italic: true } : {}),
+  ...(r.strike ? { strike: true } : {}),
+  ...(r.underline ? { underline: true } : {})
+})
 
 export async function exportSetupSpreadsheet(input: ExportSetupSpreadsheetInput): Promise<ExportSetupSpreadsheetResult> {
   const setup = getSetupWithItems(input.setupId)
@@ -196,7 +206,9 @@ export async function exportSetupSpreadsheet(input: ExportSetupSpreadsheetInput)
     if (shownColumns.has('tieLine')) values.tieLine = item.tieLine ?? ''
     if (shownColumns.has('cueBox')) values.cueBox = item.cueBox ?? ''
     if (shownColumns.has('polarity')) values.polarity = item.polarityFlip ? 'Yes' : ''
-    if (shownColumns.has('notes')) values.notes = item.notes ?? ''
+    // Notes are markdown: the cell gets the plain text, and rich text below when it's formatted.
+    const noteRuns = shownColumns.has('notes') ? inlineRuns(item.notes ?? '') : []
+    if (shownColumns.has('notes')) values.notes = plainText(noteRuns)
 
     if (marks?.newRows.has(item.id)) values.sourceName = `+ ${values.sourceName}`
     const marked = [...(marks?.cells.get(item.id) ?? [])].filter((key) => columnKeys.has(key))
@@ -226,6 +238,12 @@ export async function exportSetupSpreadsheet(input: ExportSetupSpreadsheetInput)
       const cell = row.getCell(key)
       cell.font = { bold: true }
       cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFD9D9D9' } }
+    }
+    // Last, so each run keeps the row's text color: a run's font replaces the cell's.
+    if (hasFormatting(item.notes ?? '', noteRuns) && noteRuns.some(isStyled)) {
+      const cell = row.getCell('notes')
+      const base = cell.font ?? {}
+      cell.value = { richText: noteRuns.map((r) => ({ text: r.text, font: { ...base, ...runFont(r) } })) }
     }
   }
 

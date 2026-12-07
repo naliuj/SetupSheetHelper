@@ -33,7 +33,19 @@ import {
   pngBytesFromDataUrl,
   withChangeMark
 } from '../db/exportShared'
-import { fitColumns, sanitizeForWinAnsi, tieLineConflictIds, wrapText, type ColumnSpec } from './pdfLayout'
+import {
+  ellipsizeRuns,
+  fitColumns,
+  runsText,
+  sanitizeForWinAnsi,
+  tieLineConflictIds,
+  wrapRuns,
+  wrapText,
+  type ColumnSpec,
+  type FontFor
+} from './pdfLayout'
+import { drawRuns } from './pdfRichText'
+import { hasFormatting, inlineRuns, plainText, type Run } from '@shared/utils/markdown'
 import { orderedVisibleColumns, type SetupColumnKey } from '@shared/constants/setupColumns'
 import { isHexColor } from '@shared/constants/swatches'
 import {
@@ -429,6 +441,11 @@ export async function exportSetupPdf(input: ExportSetupPdfInput): Promise<Export
   const pdfDoc = await PDFDocument.create()
   const font = await pdfDoc.embedFont(StandardFonts.Helvetica)
   const boldFont = await pdfDoc.embedFont(StandardFonts.HelveticaBold)
+  // Notes are markdown, so their bold and italic runs need the two slanted faces as well.
+  const obliqueFont = await pdfDoc.embedFont(StandardFonts.HelveticaOblique)
+  const boldObliqueFont = await pdfDoc.embedFont(StandardFonts.HelveticaBoldOblique)
+  const fontFor: FontFor = (run) =>
+    run.bold ? (run.italic ? boldObliqueFont : boldFont) : run.italic ? obliqueFont : font
   // Helvetica's WinAnsi encoding can't represent a checkmark glyph — the 48V column's "✓" needs
   // ZapfDingbats specifically, for both wrapText's width measurement and the actual draw.
   const dingbatsFont = await pdfDoc.embedFont(StandardFonts.ZapfDingbats)
@@ -442,13 +459,14 @@ export async function exportSetupPdf(input: ExportSetupPdfInput): Promise<Export
     const dens = DENSITY[input.density]
 
     const { micById, preampById, outboardById } = loadSetupGear(setup.items)
-    // Off (and the oblique font never embedded) unless asked for on a sheet with bands, so every
-    // other export stays byte-for-byte what it was.
+    // Off unless asked for on a sheet with bands.
     const marks = input.markBandChanges && hasBands(setup.items) ? bandChangeMarks(setup.items) : null
-    const noteFont = marks ? await pdfDoc.embedFont(StandardFonts.HelveticaOblique) : font
+    const noteFont = marks ? obliqueFont : font
     const wasSize = dens.bodySize - 1.5
 
     const resolvedValues = new Map<number, Record<string, string>>()
+    /** Row notes that carry formatting, as WinAnsi-safe runs; plain notes stay in resolvedValues. */
+    const notesRunsById = new Map<number, Run[]>()
     for (const item of setup.items) {
       if (isBandDivider(item)) continue // drawn as a band row of its own, not through the columns
       const isConflict = conflictIds.has(item.id)
@@ -476,8 +494,12 @@ export async function exportSetupPdf(input: ExportSetupPdfInput): Promise<Export
         tieLine: item.tieLine != null ? safe(`${isConflict ? '! ' : ''}${item.tieLine}`) : '',
         cueBox: safe(item.cueBox ?? ''),
         polarity: item.polarityFlip ? 'Ø' : '',
-        notes: safe(item.notes ?? '')
+        notes: ''
       }
+      const noteRuns = inlineRuns(item.notes ?? '')
+      const safeRuns = noteRuns.map((r) => ({ ...r, text: safe(r.text) }))
+      values.notes = plainText(safeRuns)
+      if (hasFormatting(item.notes ?? '', noteRuns)) notesRunsById.set(item.id, safeRuns)
       resolvedValues.set(item.id, values)
     }
 
@@ -826,6 +848,11 @@ export async function exportSetupPdf(input: ExportSetupPdfInput): Promise<Export
         wrappedByKey.set(col.key, wrapText(cellText(col.key), cellFont(col.key), dens.bodySize, col.width - 2 * CELL_PAD))
         if (marked?.has(col.key)) wasByKey.set(col.key, wrapText(wasText(col.key), font, wasSize, col.width - 2 * CELL_PAD))
       }
+      // Formatted notes wrap as runs; their plain text stands in for the row-height math below.
+      const notesRuns = notesRunsById.get(item.id)
+      const notesCol = visibleColumns.find((col) => col.key === 'notes')
+      let notesLines = notesRuns && notesCol ? wrapRuns(notesRuns, fontFor, dens.bodySize, notesCol.width - 2 * CELL_PAD) : null
+      if (notesLines) wrappedByKey.set('notes', notesLines.map(runsText))
       const tallestCell = (): number =>
         Math.max(1, ...visibleColumns.map((col) => wrappedByKey.get(col.key)!.length + (wasByKey.get(col.key)?.length ?? 0)))
       let maxLines = tallestCell()
@@ -861,6 +888,15 @@ export async function exportSetupPdf(input: ExportSetupPdfInput): Promise<Export
             col.width - 2 * CELL_PAD
           )
           wrappedByKey.set(col.key, kept)
+          if (col.key === 'notes' && notesLines) {
+            notesLines = notesLines.slice(0, linesThatFit)
+            notesLines[notesLines.length - 1] = ellipsizeRuns(
+              notesLines[notesLines.length - 1],
+              fontFor,
+              dens.bodySize,
+              col.width - 2 * CELL_PAD
+            )
+          }
         }
         maxLines = linesThatFit
         rowHeight = maxLines * dens.lineHeight + dens.rowPadding
@@ -939,6 +975,10 @@ export async function exportSetupPdf(input: ExportSetupPdfInput): Promise<Export
         const was = wasByKey.get(col.key) ?? []
         const firstLineY = centeredFirstBaselineY(colFont, dens.bodySize, dens.lineHeight, lines.length + was.length, rowTopY, rowBottomY)
         lines.forEach((line, i) => {
+          if (col.key === 'notes' && notesLines) {
+            drawRuns(page, notesLines[i], x + CELL_PAD, firstLineY - i * dens.lineHeight, dens.bodySize, fontFor)
+            return
+          }
           page.drawText(line, {
             x: x + CELL_PAD,
             y: firstLineY - i * dens.lineHeight,
