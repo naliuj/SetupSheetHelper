@@ -27,6 +27,8 @@ export interface Run {
   italic?: boolean
   strike?: boolean
   underline?: boolean
+  /** The link this text belongs to, for exports that can make it clickable. */
+  href?: string
 }
 
 type Style = Omit<Run, 'text'>
@@ -57,7 +59,8 @@ export function runsOf(tokens: Token[] | undefined): Run[] {
       !!last.bold === !!run.bold &&
       !!last.italic === !!run.italic &&
       !!last.strike === !!run.strike &&
-      !!last.underline === !!run.underline
+      !!last.underline === !!run.underline &&
+      last.href === run.href
     ) {
       last.text += text
     } else {
@@ -99,9 +102,10 @@ export function runsOf(tokens: Token[] | undefined): Run[] {
         case 'link': {
           const link = t as Tokens.Link
           const before = out.length
-          walk(link.tokens, style)
+          const linked = link.href ? { ...style, href: link.href } : style
+          walk(link.tokens, linked)
           const shown = out.slice(before).map((r) => r.text).join('')
-          if (link.href && link.href !== shown && `mailto:${shown}` !== link.href) push(` (${link.href})`, style)
+          if (link.href && link.href !== shown && `mailto:${shown}` !== link.href) push(` (${link.href})`, linked)
           break
         }
         case 'codespan':

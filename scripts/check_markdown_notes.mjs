@@ -168,6 +168,8 @@ const LONG_NOTES = [
   '',
   '> Quiet on the floor during takes.',
   '',
+  'Rider: [the venue](https://example.com/rider) has the stage plot.',
+  '',
   // Enough lines that the table below starts near the bottom of page 2 and crosses onto page 3.
   ...Array.from({ length: 99 }, (_, i) => `Paragraph ${i + 1} with enough words to wrap across the page width at nine points, more or less.`),
   '',
@@ -283,6 +285,16 @@ console.log('\nSpreadsheet')
   check('long notes split into several cells', textCells.length > 1, true)
   check('no row passes Excel\'s height limit', after.every((r) => (r.height ?? 0) <= 409), true)
   check('every text cell sets its height', textCells.every((r) => r.height > 15), true)
+  const linkRow = after.find((r) => sheet.getCell(r.n, 1).value?.hyperlink)
+  const linkCell = linkRow && sheet.getCell(linkRow.n, 1).value
+  check('a block with a link is its own clickable cell', [linkCell?.hyperlink, textOf(linkCell?.text)], [
+    'https://example.com/rider',
+    'Rider: the venue (https://example.com/rider) has the stage plot.'
+  ])
+  check('and its link text is blue and underlined', linkCell.text.richText.filter((t) => t.font.underline).map((t) => t.text), [
+    'the venue (https://example.com/rider)'
+  ])
+  check('the text around it stays in plain cells', [textOf(first.value).includes('Rider'), !!sheet.getCell(linkRow.n + 1, 1).value?.hyperlink], [false, false])
   const header = after.find((r) => r.values[0] === 'Ch')
   check('table cells are separate columns', header.values.slice(0, 3), ['Ch', 'Mic', 'Notes'])
   check('the table header is bold and bordered', [sheet.getCell(header.n, 1).value.richText[0].font.bold, !!sheet.getCell(header.n, 2).border?.top], [true, true])

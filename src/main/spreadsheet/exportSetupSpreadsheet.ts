@@ -117,6 +117,7 @@ const THIN = { style: 'thin' as const }
 /** Excel caps a row at 409pt, so a notes cell starts a new one before it gets that tall. */
 const MAX_CELL_HEIGHT = 400
 const QUOTE_FONT: CellFont = { italic: true, color: { argb: 'FF6B6B6B' } }
+const LINK_FONT: CellFont = { underline: true, color: { argb: 'FF0563C1' } }
 
 /** Rough row height (pt) for wrapped text in a cell `width` Excel units wide. Excel and Numbers
  *  don't size merged rows to fit, so the export sets every notes row's height itself.
@@ -124,9 +125,10 @@ const QUOTE_FONT: CellFont = { italic: true, color: { argb: 'FF6B6B6B' } }
 function textHeight(lines: Array<{ text: string; size: number }>, width: number): number {
   return lines.reduce((h, l) => {
     // Wraps at words, so a line holds a little less than the column's width in characters.
-    const perLine = Math.max(1, Math.floor((width * 0.9 * 11) / l.size))
+    // Wraps at words, so a line holds a little less than the column's width in characters.
+    const perLine = Math.max(1, Math.floor((width * 1.0 * 11) / l.size))
     return h + Math.max(1, Math.ceil(l.text.length / perLine)) * l.size * 1.35
-  }, 6)
+  }, 4)
 }
 
 /** Session notes under a data sheet's rows: a "Session notes" label, then the text in merged,
@@ -148,16 +150,19 @@ function addSessionNotes(sheet: ExcelJS.Worksheet, notes: string, columnCount: n
   // The text cell being filled: its runs, and its lines for the height estimate.
   let runs: ExcelJS.RichText[] = []
   let lines: Array<{ text: string; size: number }> = []
+  let href: string | undefined
   const flush = (): void => {
     if (runs.length === 0) return
     const cell = sheet.getCell(r, 1)
-    cell.value = { richText: runs }
+    // exceljs writes rich text inside a hyperlink cell; its type only allows a string.
+    cell.value = href ? { text: { richText: runs } as never, hyperlink: href } : { richText: runs }
     cell.alignment = { wrapText: true, vertical: 'top' }
     merged(r)
     sheet.getRow(r).height = Math.min(409, textHeight(lines, totalWidth))
     r++
     runs = []
     lines = []
+    href = undefined
   }
   /** One block (a paragraph, a list item…): its runs on a line of their own, after a blank line
    *  between blocks. Line breaks inside it keep `prefix`'s indent. */
@@ -167,11 +172,18 @@ function addSessionNotes(sheet: ExcelJS.Worksheet, notes: string, columnCount: n
     const blockRuns = rawRuns.map((run) => ({ ...run, text: run.text.replace(/\n/g, `\n${indent}`) }))
     const text = prefix + plainText(blockRuns)
     const blockLines = text.split('\n').map((t) => ({ text: t, size }))
-    if (runs.length > 0 && textHeight([...lines, ...blockLines], totalWidth) > MAX_CELL_HEIGHT) flush()
+    // A whole cell is one link, so a block with a link gets a cell of its own, linked to it.
+    // shortcut: only a block's first link is clickable; the others still show their address.
+    const link = blockRuns.find((run) => run.href)?.href
+    if (link || href || (runs.length > 0 && textHeight([...lines, { text: '', size: 11 }, ...blockLines], totalWidth) > MAX_CELL_HEIGHT)) flush()
+    href = link
     const lead = runs.length === 0 ? '' : gapBefore ? '\n\n' : '\n'
+    if (lead === '\n\n') lines.push({ text: '', size: 11 })
     const all: Run[] = [{ text: lead + prefix }, ...blockRuns]
     for (const run of all) {
-      if (run.text) runs.push({ text: run.text, font: { ...RICH_TEXT_BASE, ...font, ...runFont(run) } })
+      if (run.text) {
+        runs.push({ text: run.text, font: { ...RICH_TEXT_BASE, ...font, ...runFont(run), ...(run.href ? LINK_FONT : {}) } })
+      }
     }
     lines.push(...blockLines)
   }
