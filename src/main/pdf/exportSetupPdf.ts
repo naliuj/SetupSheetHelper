@@ -44,7 +44,7 @@ import {
   type ColumnSpec,
   type FontFor
 } from './pdfLayout'
-import { drawRuns } from './pdfRichText'
+import { drawRuns, drawSessionNotes, type BlockCursor } from './pdfRichText'
 import { hasFormatting, inlineRuns, plainText, type Run } from '@shared/utils/markdown'
 import { orderedVisibleColumns, type SetupColumnKey } from '@shared/constants/setupColumns'
 import { isHexColor } from '@shared/constants/swatches'
@@ -597,15 +597,33 @@ export async function exportSetupPdf(input: ExportSetupPdfInput): Promise<Export
         cursorY -= 6
       }
 
-      if (setup.sessionNotes) {
-        // wrapText splits on newlines itself, so paragraphs survive without pre-splitting here.
-        drawBlockLines(
-          wrapText(safe(setup.sessionNotes), font, 9, usableWidth),
-          9,
-          12,
-          font,
-          rgb(0.35, 0.35, 0.35)
-        )
+      if (setup.sessionNotes?.trim()) {
+        const cursor: BlockCursor = {
+          get page() {
+            return page
+          },
+          get y() {
+            return cursorY
+          },
+          set y(value) {
+            cursorY = value
+          },
+          newPage: titleNewPage
+        }
+        drawSessionNotes(setup.sessionNotes, cursor, {
+          x: MARGIN,
+          width: usableWidth,
+          bottom: MARGIN,
+          size: 9,
+          lineGap: 12,
+          color: rgb(0.35, 0.35, 0.35),
+          headingColor: rgb(0.1, 0.1, 0.1),
+          gridColor: gridLineColor,
+          headerFill: rgb(0.92, 0.92, 0.92),
+          fontFor,
+          dingbats: dingbatsFont,
+          safe
+        })
         cursorY -= 6
       }
     }
@@ -794,6 +812,8 @@ export async function exportSetupPdf(input: ExportSetupPdfInput): Promise<Export
     // Page-per-band with a divider on top: the first band's heading goes between the title and the
     // column headers, so the header row waits for it.
     let tableStarted = !(pagePerBand && isBandDivider(setup.items[0]))
+    // Long session notes can end near the bottom; keep the column headers with the first row.
+    if (cursorY - headerHeight - minRowHeight < MARGIN) titleNewPage()
     if (tableStarted) drawHeaderRow()
 
     let visualRowIndex = 0

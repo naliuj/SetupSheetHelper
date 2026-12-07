@@ -24,7 +24,8 @@ import { isHexColor, readableTextColor } from '@shared/constants/swatches'
 import { layoutPixelsToPoints } from '@shared/constants/roomLayout'
 import { PATCHBAY_RENDER_SCALE } from '@shared/types/patchbay'
 import { pngSize } from './pngSize'
-import { hasFormatting, inlineRuns, plainText, type Run } from '@shared/utils/markdown'
+import type { Token, Tokens } from 'marked'
+import { hasFormatting, inlineRuns, lexBlocks, plainText, runsOf, type Run } from '@shared/utils/markdown'
 
 /** OOXML measures a drawing's extent in EMU, and exceljs's `ext` is in the 96-dpi "pixel" it
  *  multiplies by 9525 to get there. An app convention it is not — which is why it lives here
@@ -101,6 +102,103 @@ function hexToArgb(hex: string): string {
 }
 
 const sheetNames = (workbook: ExcelJS.Workbook): string[] => workbook.worksheets.map((ws) => ws.name)
+
+type CellFont = Partial<ExcelJS.Font>
+
+/** Plain text when nothing is styled, rich text otherwise; `font` applies to every run. */
+function cellValue(runs: Run[], font: CellFont = {}): ExcelJS.CellValue {
+  if (!runs.some(isStyled) && Object.keys(font).length === 0) return plainText(runs)
+  return { richText: runs.map((r) => ({ text: r.text, font: { ...RICH_TEXT_BASE, ...font, ...runFont(r) } })) }
+}
+
+const HEADING_FONT_SIZES = [14, 12, 11]
+const THIN = { style: 'thin' as const }
+
+/** Session notes on their own sheet: one block per row in column A (lists indented, quotes gray
+ *  italic), tables as real bordered cells. */
+function addSessionNotesSheet(workbook: ExcelJS.Workbook, notes: string): void {
+  const sheet = workbook.addWorksheet(uniqueSheetName(sheetNames(workbook), 'Session Notes'))
+  // shortcut: a table's first column shares column A's prose width
+  sheet.getColumn(1).width = 80
+  for (let c = 2; c <= 8; c++) sheet.getColumn(c).width = 24
+  let r = 1
+  const put = (value: ExcelJS.CellValue, indent: number): void => {
+    const cell = sheet.getCell(r++, 1)
+    cell.value = value
+    cell.alignment = { wrapText: true, vertical: 'top', ...(indent > 0 ? { indent } : {}) }
+  }
+  const inlineOf = (t: Token): Run[] => runsOf((t as Tokens.Text).tokens ?? [t])
+
+  const list = (l: Tokens.List, depth: number, font: CellFont): void => {
+    let n = typeof l.start === 'number' ? l.start : 1
+    for (const item of l.items) {
+      const runs: Run[] = []
+      item.tokens
+        .filter((t) => t.type !== 'list' && t.type !== 'checkbox')
+        .forEach((t, i) => {
+          if (i > 0) runs.push({ text: '\n' })
+          runs.push(...inlineOf(t))
+        })
+      const prefix = item.task ? (item.checked ? '\u2611 ' : '\u2610 ') : l.ordered ? `${n}. ` : '\u2022 '
+      n++
+      put(cellValue([{ text: prefix }, ...runs], font), depth)
+      for (const nested of item.tokens.filter((t): t is Tokens.List => t.type === 'list')) list(nested, depth + 1, font)
+    }
+  }
+
+  const table = (t: Tokens.Table): void => {
+    const row = (cells: Tokens.TableCell[], header: boolean): void => {
+      cells.forEach((cell, c) => {
+        const target = sheet.getCell(r, c + 1)
+        target.value = cellValue(runsOf(cell.tokens), header ? { bold: true } : {})
+        target.alignment = { wrapText: true, vertical: 'top' }
+        target.border = { top: THIN, left: THIN, bottom: THIN, right: THIN }
+      })
+      r++
+    }
+    row(t.header, true)
+    for (const cells of t.rows) row(cells, false)
+  }
+
+  const blocks = (tokens: Token[], depth: number, font: CellFont): void => {
+    for (const t of tokens) {
+      switch (t.type) {
+        case 'space':
+          continue
+        case 'heading': {
+          const h = t as Tokens.Heading
+          put(cellValue(runsOf(h.tokens), { ...font, bold: true, size: HEADING_FONT_SIZES[Math.min(h.depth, 3) - 1] }), depth)
+          break
+        }
+        case 'paragraph':
+          put(cellValue(runsOf((t as Tokens.Paragraph).tokens), font), depth)
+          break
+        case 'list':
+          list(t as Tokens.List, depth, font)
+          break
+        case 'blockquote':
+          blocks((t as Tokens.Blockquote).tokens, depth + 1, { ...font, italic: true, color: { argb: 'FF6B6B6B' } })
+          continue
+        case 'table':
+          table(t as Tokens.Table)
+          break
+        case 'hr':
+          break
+        case 'code':
+          put(cellValue([{ text: (t as Tokens.Code).text }], font), depth)
+          break
+        default:
+          put(cellValue([{ text: t.raw.trim() }], font), depth)
+      }
+      r++ // a blank row between blocks
+    }
+  }
+  blocks(lexBlocks(notes), 0, {})
+}
+
+/** A rich-text run without a font name falls back to a serif in some apps (LibreOffice), so runs
+ *  name the workbook's default font. */
+const RICH_TEXT_BASE: CellFont = { name: 'Calibri', size: 11 }
 
 const isStyled = (r: Run): boolean => !!(r.bold || r.italic || r.strike || r.underline)
 
@@ -243,7 +341,7 @@ export async function exportSetupSpreadsheet(input: ExportSetupSpreadsheetInput)
     if (hasFormatting(item.notes ?? '', noteRuns) && noteRuns.some(isStyled)) {
       const cell = row.getCell('notes')
       const base = cell.font ?? {}
-      cell.value = { richText: noteRuns.map((r) => ({ text: r.text, font: { ...base, ...runFont(r) } })) }
+      cell.value = { richText: noteRuns.map((r) => ({ text: r.text, font: { ...RICH_TEXT_BASE, ...base, ...runFont(r) } })) }
     }
   }
 
@@ -259,6 +357,9 @@ export async function exportSetupSpreadsheet(input: ExportSetupSpreadsheetInput)
   } else {
     addDataSheet(setup.name, setup.items)
   }
+
+  // After the data, so the workbook still opens on the setup sheet.
+  if (setup.sessionNotes?.trim()) addSessionNotesSheet(workbook, setup.sessionNotes)
 
   // Second sheet, after the data: a workbook opens on sheet 1, and the sheet is the document —
   // the PDF appends its layout page for the same reason. Guarded rather than trusted, so a
