@@ -5,6 +5,7 @@ import Strike from '@tiptap/extension-strike'
 import { TaskItem, TaskList } from '@tiptap/extension-list'
 import { TableKit } from '@tiptap/extension-table'
 import { Markdown } from '@tiptap/markdown'
+import { Node as PMNode, Slice } from '@tiptap/pm/model'
 import {
   Bold,
   Heading1,
@@ -25,6 +26,9 @@ import { useEscapeToClose } from '@renderer/hooks/useEscapeToClose'
 import { useModalDialog } from '@renderer/hooks/useModalDialog'
 
 /** The open editor, so the Edit menu's Undo/Redo can reach its own history (see SetupToolbar). */
+/** Text that has markdown in it: inline markers, a link, or a heading, list, quote or table line. */
+const MARKDOWN_HINT = /[*_~`]|<u>|\[[^\]]*\]\(|https?:\/\/|^ {0,3}(#{1,6} |[-+*] |\d+[.)] |> |\|)/m
+
 export const sessionNotesEditorRef: { current: Editor | null } = { current: null }
 
 interface Props {
@@ -60,7 +64,16 @@ export default function SessionNotesModal({ notes, onSave, onClose }: Props): JS
     contentType: 'markdown',
     autofocus: 'end',
     editorProps: {
-      attributes: { 'aria-label': 'Session notes', 'aria-multiline': 'true', role: 'textbox', class: 'session-notes-editor' }
+      attributes: { 'aria-label': 'Session notes', 'aria-multiline': 'true', role: 'textbox', class: 'session-notes-editor' },
+      // Plain-text pastes (no HTML on the clipboard, or ⌘⇧V) that contain markdown are read as
+      // markdown, so pasted `**bold**`, `# Heading` or a table arrive formatted. Other text takes
+      // ProseMirror's own path (null), which keeps spaces markdown would trim. Rich pastes keep
+      // their own formatting.
+      clipboardTextParser: (text, _context, _plain, view) => {
+        const json = MARKDOWN_HINT.test(text) ? sessionNotesEditorRef.current?.markdown?.parse(text) : null
+        if (!json?.content?.length) return null as unknown as Slice
+        return Slice.maxOpen(PMNode.fromJSON(view.state.schema, json).content)
+      }
     },
     onCreate: ({ editor }) => {
       sessionNotesEditorRef.current = editor
