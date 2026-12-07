@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type Konva from 'konva'
 import { Check, ExternalLink, FileText, Keyboard } from 'lucide-react'
+import SessionNotesModal, { sessionNotesEditorRef } from './SessionNotesModal'
 import { APP_SETTINGS_KEYS } from '@shared/types/entities'
 import type { BandExportLayout, MenuAction, PatchbayExportImage, PdfExportParts } from '@shared/types/ipc'
 import { parsePdfExportParts, serializePdfExportParts } from '@shared/constants/pdfLayout'
@@ -114,7 +115,6 @@ export default function SetupToolbar({
   // the gate opens; read once in its onResolved handler below.
   const [layoutGatePurpose, setLayoutGatePurpose] = useState<'local' | 'popout'>('local')
   const [notesOpen, setNotesOpen] = useState(false)
-  const notesRef = useRef<HTMLDivElement>(null)
   const [splitPickerOpen, setSplitPickerOpen] = useState(false)
 
   const resolveKeybind = useKeybindPrefsStore((s) => s.resolve)
@@ -150,16 +150,6 @@ export default function SetupToolbar({
   useEffect(() => {
     if (isDirty) setJustSaved(false)
   }, [isDirty])
-
-  // Close the Session notes popover on an outside click.
-  useEffect(() => {
-    if (!notesOpen) return
-    function onDown(e: MouseEvent): void {
-      if (notesRef.current && !notesRef.current.contains(e.target as Node)) setNotesOpen(false)
-    }
-    document.addEventListener('mousedown', onDown)
-    return () => document.removeEventListener('mousedown', onDown)
-  }, [notesOpen])
 
   async function handleSave(): Promise<void> {
     // Commit a focused cell's buffered text first — otherwise Cmd+S saves without it.
@@ -422,7 +412,10 @@ export default function SetupToolbar({
     const isTextEditable =
       active instanceof HTMLInputElement || active instanceof HTMLTextAreaElement || (active as HTMLElement)?.isContentEditable
     if (isTextEditable) {
-      document.execCommand(direction)
+      // The session notes editor keeps its own history, which execCommand doesn't reach.
+      const notesEditor = sessionNotesEditorRef.current
+      if (notesEditor && (active as HTMLElement).closest('.session-notes-editor')) notesEditor.commands[direction]()
+      else document.execCommand(direction)
       return
     }
     // A history step can bring back rows the toast would re-insert a second time.
@@ -785,37 +778,19 @@ export default function SetupToolbar({
           onBlur={artistField.onBlur}
           className="setup-meta-input"
         />
-        <div ref={notesRef} style={{ position: 'relative' }}>
-          <button
-            className="btn"
-            onClick={() => setNotesOpen((open) => !open)}
-            title="Session notes"
-            aria-label="Session notes"
-            style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}
-          >
-            <FileText size={16} aria-hidden="true" color={sessionNotes ? 'var(--color-accent)' : undefined} />
-          </button>
-          {notesOpen && (
-            <div
-              className="picker-menu"
-              style={{ position: 'absolute', top: '100%', left: 0, marginTop: 4, width: 320, padding: 10 }}
-            >
-              <div className="card-sub" style={{ margin: '0 0 8px' }}>
-                Session notes
-              </div>
-              <textarea
-                autoFocus
-                rows={7}
-                className="field-input"
-                style={{ width: '100%', resize: 'vertical' }}
-                placeholder="Tuning reference, mic-array spacing, or anything else worth noting for this session"
-                value={sessionNotes ?? ''}
-                onChange={(e) => setSessionNotes(e.target.value || null)}
-                onClick={(e) => e.stopPropagation()}
-              />
-            </div>
-          )}
-        </div>
+        <button
+          className="btn"
+          onClick={() => setNotesOpen(true)}
+          title="Session notes"
+          aria-label="Session notes"
+          aria-haspopup="dialog"
+          style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}
+        >
+          <FileText size={16} aria-hidden="true" color={sessionNotes ? 'var(--color-accent)' : undefined} />
+        </button>
+        {notesOpen && (
+          <SessionNotesModal notes={sessionNotes} onSave={setSessionNotes} onClose={() => setNotesOpen(false)} />
+        )}
       </div>
       <div className="setup-toolbar-actions">
         {/* The message is a full filesystem path the user chose, and Chromium will not break one
