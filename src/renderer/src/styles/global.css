@@ -1032,6 +1032,12 @@ table.data-table td.data-table-text {
   font-size: 13px;
   cursor: pointer;
   white-space: nowrap;
+  /* The highlight trails off rather than snapping, so a quick sweep down the list leaves a short
+     wake; it arrives faster than it leaves (see .hovered below). A color fade, so it stays under
+     reduced motion. */
+  transition:
+    background-color 120ms var(--ease-out),
+    color 120ms var(--ease-out);
 }
 
 /* Menu items that are real buttons (so the keyboard can reach them) keep the row's look. */
@@ -1059,6 +1065,7 @@ button.picker-menu-row {
 button.picker-menu-row:focus-visible {
   background: var(--color-accent);
   color: var(--color-on-accent);
+  transition-duration: 60ms;
 }
 
 .picker-menu-search {
@@ -1104,6 +1111,61 @@ button.picker-menu-row:focus-visible {
 .picker-menu-row-caret {
   color: var(--color-text-dim);
   flex-shrink: 0;
+  transition: transform calc(var(--motion-move) * 140ms) var(--ease-out);
+}
+
+/* Nudges toward the submenu it opens. */
+.picker-menu-row.hovered .picker-menu-row-caret {
+  transform: translateX(calc(2px * var(--motion-move)));
+}
+
+/* The gear dropdown (ManufacturerPickerDropdown): the menu drops 4px and unfolds from its top
+   edge as it opens; a submenu slides out from its parent (--flyout-from, set inline); either fades
+   out as it goes (fadeOutOnRemove adds .picker-menu-leaving). Reduced motion keeps the fades. */
+.picker-menu-drop {
+  transform-origin: top;
+  animation: picker-menu-drop calc(var(--motion-base) - 20ms) var(--ease-out);
+}
+
+.picker-menu-flyout {
+  animation: picker-menu-flyout calc(var(--motion-base) - 20ms) var(--ease-out);
+}
+
+.picker-menu.picker-menu-leaving {
+  pointer-events: none;
+  animation: picker-menu-leave 100ms var(--ease-in) forwards;
+}
+
+.picker-menu-flyout.picker-menu-leaving {
+  animation-duration: 80ms;
+}
+
+.picker-trigger-chevron {
+  transition: transform calc(var(--motion-move) * 160ms) var(--ease-out);
+}
+
+.picker-trigger[aria-expanded='true'] .picker-trigger-chevron {
+  transform: rotate(180deg);
+}
+
+@keyframes picker-menu-drop {
+  from {
+    opacity: 0;
+    transform: translateY(calc(-4px * var(--motion-move))) scaleY(calc(1 - 0.03 * var(--motion-move)));
+  }
+}
+
+@keyframes picker-menu-flyout {
+  from {
+    opacity: 0;
+    transform: translateX(calc(var(--flyout-from, -6px) * var(--motion-move)));
+  }
+}
+
+@keyframes picker-menu-leave {
+  to {
+    opacity: 0;
+  }
 }
 
 .manage-modal {

@@ -49,21 +49,31 @@ export function installButtonRipple(): void {
   )
 }
 
-/** Modal close: called from useModalDialog when its dialog goes away. Runs a microtask later, by
- *  which point React has detached the overlay, so the node itself can be put back on screen to fade
- *  out (inert, and removed when done). Still attached means it wasn't really closed: StrictMode's
- *  simulated unmount in development, which this must not answer with a fade. */
-export function fadeOutAfterClose(overlay: HTMLElement): void {
+/** A closing fade for something React has just unmounted, without the parent keeping it mounted
+ *  through the animation. Runs a microtask later, by which point React has detached the node, so
+ *  the node itself can go back on screen with `leavingClass` (whose CSS animation fades it), inert,
+ *  and be removed when done. Only for position: fixed elements, which look the same appended to
+ *  <body>. Still attached means it wasn't really removed: StrictMode's simulated unmount in
+ *  development, which this must not answer with a fade. `shouldFade` is asked at that point too. */
+export function fadeOutOnRemove(node: HTMLElement, leavingClass: string, shouldFade?: () => boolean): void {
+  // Read now, while it is still laid out: a detached element forgets how far it was scrolled.
+  const scrollTop = node.scrollTop
   queueMicrotask(() => {
-    if (overlay.isConnected) return
-    overlay.classList.add('modal-leaving')
-    overlay.setAttribute('inert', '')
-    overlay.setAttribute('aria-hidden', 'true')
-    document.body.appendChild(overlay)
-    const remove = (): void => overlay.remove()
-    overlay.addEventListener('animationend', (e) => e.target === overlay && remove())
+    if (node.isConnected || (shouldFade && !shouldFade())) return
+    node.classList.add(leavingClass)
+    node.setAttribute('inert', '')
+    node.setAttribute('aria-hidden', 'true')
+    document.body.appendChild(node)
+    node.scrollTop = scrollTop
+    const remove = (): void => node.remove()
+    node.addEventListener('animationend', (e) => e.target === node && remove())
     setTimeout(remove, 400)
   })
+}
+
+/** Modal close: called from useModalDialog when its dialog goes away. */
+export function fadeOutAfterClose(overlay: HTMLElement): void {
+  fadeOutOnRemove(overlay, 'modal-leaving')
 }
 
 const LIST_ENTER_MS = 180
