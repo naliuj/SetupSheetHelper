@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, type RefObject } from 'react'
 
 /** A fill that slides to whichever `.btn.primary` is current in a row of tab buttons (the editor's
- *  Table | Layout | Patchbay, Settings' tab strip), instead of jumping there.
+ *  Table | Layout | Patchbay), instead of jumping there.
  *
  *  Put `groupRef` and the `slide-group` class on the row and render `indicator` as its LAST child:
  *  last so the `:first-of-type`/`:last-of-type` corner rules on the buttons stay right. Its
