@@ -5,6 +5,7 @@ import { stripManufacturerPrefix } from '@shared/utils/manufacturerPrefix'
 import { useGearCatalogueSuggestions } from '@renderer/state/useGearCatalogueSuggestions'
 import { useModelSuggestions } from '@renderer/state/useModelSuggestions'
 import SuggestInput from '@renderer/components/SuggestInput'
+import { listMotion } from '@renderer/utils/motion'
 
 function PersonalMicsSection({
   manufacturerSuggestions,
@@ -96,7 +97,7 @@ function PersonalMicsSection({
             <th scope="col"></th>
           </tr>
         </thead>
-        <tbody>
+        <tbody ref={listMotion}>
           {mics.map((m) => (
             <tr key={m.id}>
               <td>
@@ -238,7 +239,7 @@ function PersonalOutboardSection({
             <th scope="col"></th>
           </tr>
         </thead>
-        <tbody>
+        <tbody ref={listMotion}>
           {gear.map((g) => (
             <tr key={g.id}>
               <td>
@@ -383,7 +384,7 @@ function PersonalPreampsSection({
             <th scope="col"></th>
           </tr>
         </thead>
-        <tbody>
+        <tbody ref={listMotion}>
           {preamps.map((p) => (
             <tr key={p.id}>
               <td>

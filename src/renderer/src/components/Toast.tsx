@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { useToastStore } from '@renderer/state/toastStore'
 
 /** Bottom-center notification for the current toast, if any — see toastStore for lifecycle.
@@ -20,6 +20,11 @@ export default function Toast(): JSX.Element {
   // The toast's Undo re-inserts rows into whichever sheet is open, so it must not outlive the
   // editor that showed it — leaving for Home or another setup would land the rows there.
   useEffect(() => () => useToastStore.getState().dismiss(), [])
+  // What the toast last said, kept through its closing fade.
+  const [shown, setShown] = useState({ message, hasUndo: !!onUndo })
+  if (message && (message !== shown.message || !!onUndo !== shown.hasUndo)) {
+    setShown({ message, hasUndo: !!onUndo })
+  }
 
   return (
     <>
@@ -30,22 +35,23 @@ export default function Toast(): JSX.Element {
       <div className="visually-hidden" role="status" aria-live="polite" aria-atomic="true">
         {announcement}
       </div>
-      {message && (
-        <div className="toast">
-          <span>{message}</span>
-          {onUndo && (
-            <button
-              className="toast-undo"
-              onClick={() => {
-                onUndo()
-                dismiss()
-              }}
-            >
-              Undo
-            </button>
-          )}
-        </div>
-      )}
+      {/* Always mounted, so opening is a change it can transition from; while closing it keeps
+          the last message and button, so they don't vanish before the fade does. */}
+      <div className={message ? 'toast open' : 'toast'} aria-hidden={message ? undefined : true}>
+        {shown.message && <span>{shown.message}</span>}
+        {shown.hasUndo && (
+          <button
+            className="toast-undo"
+            tabIndex={message ? undefined : -1}
+            onClick={() => {
+              onUndo?.()
+              dismiss()
+            }}
+          >
+            Undo
+          </button>
+        )}
+      </div>
     </>
   )
 }

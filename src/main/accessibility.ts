@@ -8,10 +8,12 @@ import {
 import { APP_SETTINGS_KEYS } from '@shared/types/entities'
 import {
   parseContrastPreference,
+  parseMotionPreference,
   parseUiScale,
   serializeUiScale,
   steppedUiScale,
-  type ContrastPreference
+  type ContrastPreference,
+  type MotionPreference
 } from '@shared/constants/accessibility'
 import { getSetting, setSetting } from './db/repositories/settingsRepo'
 
@@ -31,6 +33,7 @@ function storedUiScale(): number {
 export function currentAccessibilityState(): AccessibilityStateMessage {
   return {
     contrast: parseContrastPreference(getSetting(APP_SETTINGS_KEYS.contrastPreference)),
+    motion: parseMotionPreference(getSetting(APP_SETTINGS_KEYS.motionPreference)),
     uiScale: storedUiScale()
   }
 }
@@ -48,6 +51,11 @@ function broadcastAccessibility(): void {
 
 function setContrastPreference(preference: ContrastPreference): void {
   setSetting(APP_SETTINGS_KEYS.contrastPreference, preference)
+  broadcastAccessibility()
+}
+
+function setMotionPreference(preference: MotionPreference): void {
+  setSetting(APP_SETTINGS_KEYS.motionPreference, preference)
   broadcastAccessibility()
 }
 
@@ -87,6 +95,9 @@ export function initAccessibility(): void {
 export function registerAccessibilityHandlers(): void {
   ipcMain.handle(IPC.accessibility.setContrast, (_e, preference: ContrastPreference) =>
     setContrastPreference(parseContrastPreference(preference))
+  )
+  ipcMain.handle(IPC.accessibility.setMotion, (_e, preference: MotionPreference) =>
+    setMotionPreference(parseMotionPreference(preference))
   )
   ipcMain.handle(IPC.accessibility.setUiScale, (_e, factor: number) => setUiScale(factor))
   // Synchronous on purpose — see ACCESSIBILITY_SYNC_CHANNEL. One SQLite read against an

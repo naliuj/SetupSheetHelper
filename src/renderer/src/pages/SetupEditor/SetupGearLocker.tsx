@@ -6,6 +6,7 @@ import { useGearCatalogueSuggestions } from '@renderer/state/useGearCatalogueSug
 import { useModelSuggestions } from '@renderer/state/useModelSuggestions'
 import SuggestInput from '@renderer/components/SuggestInput'
 import { useCatalogStoreState } from '@renderer/state/catalogStoreContext'
+import { listMotion } from '@renderer/utils/motion'
 
 function SessionMicsSection({
   setupId,
@@ -106,7 +107,7 @@ function SessionMicsSection({
             <th scope="col"></th>
           </tr>
         </thead>
-        <tbody>
+        <tbody ref={listMotion}>
           {mics.map((m) => (
             <tr key={m.id}>
               <td>
@@ -258,7 +259,7 @@ function SessionOutboardSection({
             <th scope="col"></th>
           </tr>
         </thead>
-        <tbody>
+        <tbody ref={listMotion}>
           {gear.map((g) => (
             <tr key={g.id}>
               <td>
@@ -410,7 +411,7 @@ function SessionPreampsSection({
             <th scope="col"></th>
           </tr>
         </thead>
-        <tbody>
+        <tbody ref={listMotion}>
           {preamps.map((p) => (
             <tr key={p.id}>
               <td>

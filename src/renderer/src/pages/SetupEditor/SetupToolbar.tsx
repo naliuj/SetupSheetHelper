@@ -35,6 +35,7 @@ import RequireLayoutFileModal from './RequireLayoutFileModal'
 import OpenAlongsideModal from './OpenAlongsideModal'
 import { useBufferedField } from './table/useBufferedField'
 import { GENERIC_INSTRUMENT_TYPE } from './table/tableConstants'
+import { useSlideIndicator } from '@renderer/hooks/useSlideIndicator'
 
 /** Layout-scope keybinds that also drive Patchbay Mode's canvas. */
 const PATCHBAY_VIEW_ACTIONS = new Set(['zoom-in', 'zoom-out', 'reset-view'])
@@ -63,6 +64,7 @@ export default function SetupToolbar({
   layoutPoppedOut,
   paneActive = true
 }: Props): JSX.Element {
+  const modeSwitch = useSlideIndicator<HTMLDivElement>()
   const setupStoreApi = useSetupStoreApi()
   const layoutStoreApi = useLayoutStoreApi()
   const patchbayStoreApi = usePatchbayStoreApi()
@@ -822,7 +824,7 @@ export default function SetupToolbar({
           {isDirty && !anySaveError && <span className="card-sub toolbar-status">Unsaved changes</span>}
           {isSaving && <span className="card-sub toolbar-status">Saving…</span>}
           {!isSaving && !isDirty && justSaved && (
-            <span className="card-sub inline-icon-text toolbar-status">
+            <span className="card-sub inline-icon-text toolbar-status save-confirm">
               <Check size={14} aria-hidden="true" /> Saved
             </span>
           )}
@@ -834,7 +836,8 @@ export default function SetupToolbar({
           </button>
         )}
         <div
-          className="segmented"
+          ref={modeSwitch.groupRef}
+          className="segmented slide-group"
           role="group"
           aria-label="Editor mode"
           title={resolveKeybind('toggle-mode') ? `Next mode: ${formatCombo(resolveKeybind('toggle-mode'))}` : undefined}
@@ -863,6 +866,7 @@ export default function SetupToolbar({
           >
             Patchbay
           </button>
+          {modeSwitch.indicator}
         </div>
         {setupId && (
           <button

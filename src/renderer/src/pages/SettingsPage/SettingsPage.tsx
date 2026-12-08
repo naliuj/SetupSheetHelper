@@ -26,6 +26,7 @@ import FeedbackForm from './FeedbackForm'
 import AccessibilityEditor from './AccessibilityEditor'
 import NoteTemplatesEditor from './NoteTemplatesEditor'
 import ManagePresetsModal from '../PresetManager/ManagePresetsModal'
+import { useSlideIndicator } from '@renderer/hooks/useSlideIndicator'
 
 type Subview =
   | { kind: 'main' }
@@ -63,6 +64,7 @@ const TAB_IDS: Tab[] = [
 ]
 
 export default function SettingsPage(): JSX.Element {
+  const tabStrip = useSlideIndicator<HTMLDivElement>()
   const goToHome = useNavigationStore((s) => s.goToHome)
   const closeSettings = useNavigationStore((s) => s.closeSettings)
   const themePreference = useThemeStore((s) => s.preference)
@@ -229,7 +231,7 @@ export default function SettingsPage(): JSX.Element {
         </button>
       </div>
 
-      <div className="inline-form" style={{ marginBottom: 16 }}>
+      <div ref={tabStrip.groupRef} className="inline-form slide-group" style={{ marginBottom: 16 }}>
         {TABS.map((tab) => (
           <button
             key={tab.id}
@@ -239,6 +241,7 @@ export default function SettingsPage(): JSX.Element {
             {tab.label}
           </button>
         ))}
+        {tabStrip.indicator}
       </div>
 
       {activeTab === 'general' && (

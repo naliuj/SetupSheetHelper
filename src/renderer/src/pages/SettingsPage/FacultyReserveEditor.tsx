@@ -8,6 +8,7 @@ import { useModelSuggestions } from '@renderer/state/useModelSuggestions'
 import SuggestInput from '@renderer/components/SuggestInput'
 import { useModalDialog } from '@renderer/hooks/useModalDialog'
 import { useEscapeToClose } from '@renderer/hooks/useEscapeToClose'
+import { listMotion } from '@renderer/utils/motion'
 
 function FacultyReserveMicsSection({
   manufacturerSuggestions,
@@ -131,7 +132,7 @@ function FacultyReserveMicsSection({
             <th scope="col"></th>
           </tr>
         </thead>
-        <tbody>
+        <tbody ref={listMotion}>
           {mics.map((m) => (
             <tr key={m.id}>
               <td>
@@ -296,7 +297,7 @@ function FacultyReserveOutboardSection({
             <th scope="col"></th>
           </tr>
         </thead>
-        <tbody>
+        <tbody ref={listMotion}>
           {gear.map((g) => (
             <tr key={g.id}>
               <td>
@@ -441,7 +442,7 @@ function FacultyReservePreampsSection({
             <th scope="col"></th>
           </tr>
         </thead>
-        <tbody>
+        <tbody ref={listMotion}>
           {preamps.map((p) => (
             <tr key={p.id}>
               <td>
