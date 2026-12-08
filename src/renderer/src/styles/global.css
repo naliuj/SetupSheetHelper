@@ -516,10 +516,16 @@ input[type='checkbox']:disabled {
   color: var(--color-text);
   font-size: 13px;
   text-align: left;
+  /* The hover tint fades like the dropdown highlight: in quickly, out more slowly. The label's
+     color keeps pace with the sliding selection (see the .slide-group rules at the end). */
+  transition:
+    background-color 120ms var(--ease-out),
+    color 180ms var(--ease-out);
 }
 
 .settings-nav-item:hover {
   background: var(--color-surface-alt);
+  transition-duration: 60ms, 180ms;
 }
 
 .settings-nav-item.active {
@@ -2993,4 +2999,14 @@ table.data-table td.band-new-source input {
   from {
     transform: scale(0.5);
   }
+}
+
+/* Settings' sidebar as a slide-group: the selection is the sliding indicator, so the current item
+   draws no fill of its own, hovered or not, and the indicator takes the items' rounder corners. */
+.settings-nav.slide-group .settings-nav-item.active {
+  background: transparent;
+}
+
+.settings-nav .slide-indicator {
+  border-radius: 7px;
 }
