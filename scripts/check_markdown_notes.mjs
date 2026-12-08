@@ -27,7 +27,8 @@ writeFileSync(
     `export { inlineRuns, lexBlocks, plainText, hasFormatting } from ${src('src/shared/utils/markdown.ts')}`,
     `export { applyMicPoolNotesTag } from ${src('src/renderer/src/state/micPoolNotesTag.ts')}`,
     `export { exportSetupPdf } from ${src('src/main/pdf/exportSetupPdf.ts')}`,
-    `export { exportSetupSpreadsheet } from ${src('src/main/spreadsheet/exportSetupSpreadsheet.ts')}`
+    `export { exportSetupSpreadsheet } from ${src('src/main/spreadsheet/exportSetupSpreadsheet.ts')}`,
+    `export { useSessionNoteTemplatesStore, parseTemplates } from ${src('src/renderer/src/state/sessionNoteTemplatesStore.ts')}`
   ].join('\n')
 )
 const FAKES = {
@@ -67,7 +68,17 @@ await build({
     }
   ]
 })
-const { inlineRuns, lexBlocks, plainText, hasFormatting, applyMicPoolNotesTag, exportSetupPdf, exportSetupSpreadsheet } =
+const {
+  inlineRuns,
+  lexBlocks,
+  plainText,
+  hasFormatting,
+  applyMicPoolNotesTag,
+  exportSetupPdf,
+  exportSetupSpreadsheet,
+  useSessionNoteTemplatesStore,
+  parseTemplates
+} =
   await import(pathToFileURL(out).href)
 
 let failures = 0
@@ -303,6 +314,24 @@ console.log('\nSpreadsheet')
 {
   const wb = await exportXlsx(setupWith([plainRow], '  '), 'empty.xlsx')
   check('no notes rows without notes', wb.worksheets[0].rowCount, 2)
+}
+
+// Session notes templates: one app setting, saved by name.
+{
+  const saved = {}
+  globalThis.window = { api: { settings: { get: async (k) => saved[k] ?? null, set: async (k, v) => (saved[k] = v) } } }
+  check('garbage template settings read as none', [parseTemplates('{'), parseTemplates('{"a":1}'), parseTemplates('[{"id":1}]')], [[], [], []])
+  const store = useSessionNoteTemplatesStore.getState()
+  const live = store.save('Live band', '# Live')
+  store.save('Overdubs', '- [ ] click')
+  check('saving the same name replaces that template', [store.save(' live BAND ', '# Live v2'), useSessionNoteTemplatesStore.getState().templates.length], [live, 2])
+  check('rename refuses a name in use or blank', [store.rename(live, 'overdubs'), store.rename(live, '  '), store.rename(live, 'Gig')], [false, false, true])
+  await useSessionNoteTemplatesStore.getState().load()
+  check(
+    'templates round-trip through the setting, in name order',
+    useSessionNoteTemplatesStore.getState().templates.map((t) => [t.name, t.markdown]),
+    [['Gig', '# Live v2'], ['Overdubs', '- [ ] click']]
+  )
 }
 
 if (process.env.KEEP) console.log(`\nFiles kept in ${dir}`)

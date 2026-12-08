@@ -204,5 +204,8 @@ export const APP_SETTINGS_KEYS = {
   markupPrefs: 'markup_prefs',
   /** JSON { color, sag, plugStyle } — Patchbay Mode's last cable choices and plug style.
    *  Absent/garbage → red, 0.35, rings. */
-  patchbayPrefs: 'patchbay_prefs'
+  patchbayPrefs: 'patchbay_prefs',
+  /** JSON array of { id, name, markdown }: saved session notes templates, in name order.
+   *  Absent/garbage → none. See sessionNoteTemplatesStore. */
+  sessionNoteTemplates: 'session_note_templates'
 } as const

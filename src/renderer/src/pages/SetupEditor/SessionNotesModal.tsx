@@ -1,35 +1,12 @@
-import { useRef, useState, type ReactNode } from 'react'
-import { EditorContent, useEditor, useEditorState, type Editor } from '@tiptap/react'
-import StarterKit from '@tiptap/starter-kit'
-import Strike from '@tiptap/extension-strike'
-import { TaskItem, TaskList } from '@tiptap/extension-list'
-import { TableKit } from '@tiptap/extension-table'
-import { Markdown } from '@tiptap/markdown'
-import { Node as PMNode, Slice } from '@tiptap/pm/model'
-import {
-  Bold,
-  Heading1,
-  Heading2,
-  Heading3,
-  Italic,
-  Link,
-  List,
-  ListChecks,
-  ListOrdered,
-  Strikethrough,
-  Table,
-  TextQuote,
-  Underline
-} from 'lucide-react'
-import { createMarked } from '@shared/utils/markdown'
+import { useEffect, useRef, useState } from 'react'
+import type { Editor } from '@tiptap/react'
+import { FileStack } from 'lucide-react'
 import { useEscapeToClose } from '@renderer/hooks/useEscapeToClose'
 import { useModalDialog } from '@renderer/hooks/useModalDialog'
-
-/** The open editor, so the Edit menu's Undo/Redo can reach its own history (see SetupToolbar). */
-/** Text that has markdown in it: inline markers, a link, or a heading, list, quote or table line. */
-const MARKDOWN_HINT = /[*_~`]|<u>|\[[^\]]*\]\(|https?:\/\/|^ {0,3}(#{1,6} |[-+*] |\d+[.)] |> |\|)/m
-
-export const sessionNotesEditorRef: { current: Editor | null } = { current: null }
+import { useMenuKeyboard } from '@renderer/hooks/useMenuKeyboard'
+import { useNavigationStore } from '@renderer/state/navigationStore'
+import { useSessionNoteTemplatesStore } from '@renderer/state/sessionNoteTemplatesStore'
+import { NotesEditorPanel, useNotesEditor } from './NotesEditor'
 
 interface Props {
   notes: string | null
@@ -42,49 +19,16 @@ interface Props {
  *  setup's notes never rewrites them and each session is one undo step. */
 export default function SessionNotesModal({ notes, onSave, onClose }: Props): JSX.Element {
   const dirty = useRef(false)
-  const [linkUrl, setLinkUrl] = useState<string | null>(null)
+  const [templateName, setTemplateName] = useState<string | null>(null)
 
-  const editor = useEditor({
-    extensions: [
-      // ⌘⇧S is Save as Studio elsewhere, so strikethrough is ⌘⇧X, as in a row's Notes cell.
-      StarterKit.configure({
-        strike: false,
-        link: { openOnClick: true, autolink: true, defaultProtocol: 'https' }
-      }),
-      Strike.extend({ addKeyboardShortcuts: () => ({ 'Mod-Shift-x': ({ editor }) => editor.commands.toggleStrike() }) }),
-      TaskList,
-      TaskItem.configure({
-        nested: true,
-        a11y: { checkboxLabel: (node) => `Checklist item: ${node.textContent || 'empty'}` }
-      }),
-      TableKit.configure({ table: { resizable: false } }),
-      Markdown.configure({ marked: createMarked() as never })
-    ],
+  const editor = useNotesEditor({
     content: notes ?? '',
-    contentType: 'markdown',
-    autofocus: 'end',
-    editorProps: {
-      attributes: { 'aria-label': 'Session notes', 'aria-multiline': 'true', role: 'textbox', class: 'session-notes-editor' },
-      // Plain-text pastes (no HTML on the clipboard, or ⌘⇧V) that contain markdown are read as
-      // markdown, so pasted `**bold**`, `# Heading` or a table arrive formatted. Other text takes
-      // ProseMirror's own path (null), which keeps spaces markdown would trim. Rich pastes keep
-      // their own formatting.
-      clipboardTextParser: (text, _context, _plain, view) => {
-        const json = MARKDOWN_HINT.test(text) ? sessionNotesEditorRef.current?.markdown?.parse(text) : null
-        if (!json?.content?.length) return null as unknown as Slice
-        return Slice.maxOpen(PMNode.fromJSON(view.state.schema, json).content)
-      }
-    },
-    onCreate: ({ editor }) => {
-      sessionNotesEditorRef.current = editor
-    },
-    onDestroy: () => {
-      sessionNotesEditorRef.current = null
-    },
+    label: 'Session notes',
+    autofocus: true,
     onUpdate: () => {
       dirty.current = true
     },
-    onBlur: ({ editor: e }) => commit(e)
+    onBlur: (e) => commit(e)
   })
 
   function commit(e: Editor | null = editor): void {
@@ -98,52 +42,8 @@ export default function SessionNotesModal({ notes, onSave, onClose }: Props): JS
     onClose()
   }
 
-  useEscapeToClose(close, linkUrl === null)
+  useEscapeToClose(close, templateName === null)
   const dialog = useModalDialog('Session notes')
-
-  const state = useEditorState({
-    editor,
-    selector: ({ editor: e }) =>
-      e
-        ? {
-            bold: e.isActive('bold'),
-            italic: e.isActive('italic'),
-            strike: e.isActive('strike'),
-            underline: e.isActive('underline'),
-            h1: e.isActive('heading', { level: 1 }),
-            h2: e.isActive('heading', { level: 2 }),
-            h3: e.isActive('heading', { level: 3 }),
-            bullet: e.isActive('bulletList'),
-            ordered: e.isActive('orderedList'),
-            task: e.isActive('taskList'),
-            quote: e.isActive('blockquote'),
-            link: e.isActive('link'),
-            table: e.isActive('table')
-          }
-        : null
-  })
-
-  const chain = () => editor!.chain().focus()
-
-  function applyLink(): void {
-    const url = (linkUrl ?? '').trim()
-    if (url) chain().extendMarkRange('link').setLink({ href: url }).run()
-    else chain().extendMarkRange('link').unsetLink().run()
-    setLinkUrl(null)
-  }
-
-  const tool = (label: string, pressed: boolean | undefined, run: () => void, icon: ReactNode): JSX.Element => (
-    <button
-      type="button"
-      className="btn small"
-      aria-label={label}
-      title={label}
-      aria-pressed={pressed ?? false}
-      onClick={run}
-    >
-      {icon}
-    </button>
-  )
 
   return (
     <div className="modal-overlay" onClick={close}>
@@ -154,97 +54,164 @@ export default function SessionNotesModal({ notes, onSave, onClose }: Props): JS
         style={{ width: 760, maxWidth: '92vw', maxHeight: '86vh', display: 'flex', flexDirection: 'column' }}
       >
         <h2 style={{ marginTop: 0 }}>Session notes</h2>
-        {editor && state && (
-          // Buttons keep the editor's focus and selection, so a format applies where the caret is.
-          <div
-            role="toolbar"
-            aria-label="Formatting"
-            className="session-notes-toolbar"
-            onMouseDown={(e) => {
-              if (!(e.target instanceof HTMLInputElement)) e.preventDefault()
+        <NotesEditorPanel
+          editor={editor}
+          toolbarEnd={
+            editor && (
+              <TemplatesMenu
+                editor={editor}
+                onSaveAs={() => setTemplateName('')}
+                onManage={() => {
+                  close()
+                  useNavigationStore.getState().goToSettings('noteTemplates')
+                }}
+              />
+            )
+          }
+        />
+        {templateName !== null && editor && (
+          <SaveTemplateRow
+            name={templateName}
+            onChange={setTemplateName}
+            onSave={() => {
+              useSessionNoteTemplatesStore.getState().save(templateName, editor.getMarkdown().trim())
+              setTemplateName(null)
+              editor.commands.focus()
             }}
-          >
-            {tool('Bold (⌘B)', state.bold, () => chain().toggleBold().run(), <Bold size={15} aria-hidden="true" />)}
-            {tool('Italic (⌘I)', state.italic, () => chain().toggleItalic().run(), <Italic size={15} aria-hidden="true" />)}
-            {tool('Strikethrough (⌘⇧X)', state.strike, () => chain().toggleStrike().run(), <Strikethrough size={15} aria-hidden="true" />)}
-            {tool('Underline (⌘U)', state.underline, () => chain().toggleUnderline().run(), <Underline size={15} aria-hidden="true" />)}
-            <span className="session-notes-toolbar-gap" />
-            {tool('Heading 1', state.h1, () => chain().toggleHeading({ level: 1 }).run(), <Heading1 size={15} aria-hidden="true" />)}
-            {tool('Heading 2', state.h2, () => chain().toggleHeading({ level: 2 }).run(), <Heading2 size={15} aria-hidden="true" />)}
-            {tool('Heading 3', state.h3, () => chain().toggleHeading({ level: 3 }).run(), <Heading3 size={15} aria-hidden="true" />)}
-            <span className="session-notes-toolbar-gap" />
-            {tool('Bulleted list', state.bullet, () => chain().toggleBulletList().run(), <List size={15} aria-hidden="true" />)}
-            {tool('Numbered list', state.ordered, () => chain().toggleOrderedList().run(), <ListOrdered size={15} aria-hidden="true" />)}
-            {tool('Checklist', state.task, () => chain().toggleTaskList().run(), <ListChecks size={15} aria-hidden="true" />)}
-            {tool('Quote', state.quote, () => chain().toggleBlockquote().run(), <TextQuote size={15} aria-hidden="true" />)}
-            <span className="session-notes-toolbar-gap" />
-            {tool(
-              'Link',
-              state.link,
-              () => setLinkUrl(editor.getAttributes('link').href ?? ''),
-              <Link size={15} aria-hidden="true" />
-            )}
-            {tool(
-              'Table',
-              state.table,
-              () => chain().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run(),
-              <Table size={15} aria-hidden="true" />
-            )}
-            {state.table && (
-              <>
-                <span className="session-notes-toolbar-gap" />
-                <button type="button" className="btn small" onClick={() => chain().addRowAfter().run()}>
-                  Add row
-                </button>
-                <button type="button" className="btn small" onClick={() => chain().deleteRow().run()}>
-                  Delete row
-                </button>
-                <button type="button" className="btn small" onClick={() => chain().addColumnAfter().run()}>
-                  Add column
-                </button>
-                <button type="button" className="btn small" onClick={() => chain().deleteColumn().run()}>
-                  Delete column
-                </button>
-                <button type="button" className="btn small" onClick={() => chain().deleteTable().run()}>
-                  Delete table
-                </button>
-              </>
-            )}
-          </div>
+            onCancel={() => {
+              setTemplateName(null)
+              editor.commands.focus()
+            }}
+          />
         )}
-        {linkUrl !== null && (
-          <div className="session-notes-link-row">
-            <input
-              type="url"
-              autoFocus
-              className="field-input"
-              aria-label="Link address"
-              placeholder="https://…"
-              value={linkUrl}
-              onChange={(e) => setLinkUrl(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') {
-                  e.preventDefault()
-                  applyLink()
-                } else if (e.key === 'Escape') {
-                  e.preventDefault()
-                  setLinkUrl(null)
-                  editor?.commands.focus()
-                }
-              }}
-            />
-            <button type="button" className="btn small" onClick={applyLink}>
-              {linkUrl.trim() ? 'Apply' : 'Remove link'}
-            </button>
-          </div>
-        )}
-        <EditorContent editor={editor} className="session-notes-body" />
         <div className="modal-actions">
           <button type="button" className="btn primary" onClick={close}>
             Done
           </button>
         </div>
       </div>
+    </div>
+  )
+}
+
+/** Templates ▾ at the end of the toolbar: each saved template goes in at the cursor. */
+function TemplatesMenu({ editor, onSaveAs, onManage }: { editor: Editor; onSaveAs: () => void; onManage: () => void }): JSX.Element {
+  const templates = useSessionNoteTemplatesStore((s) => s.templates)
+  const [open, setOpen] = useState(false)
+  const menu = useMenuKeyboard(open, () => setOpen(false))
+
+  useEffect(() => {
+    void useSessionNoteTemplatesStore.getState().load()
+  }, [])
+  useEffect(() => {
+    if (!open) return
+    function onDown(e: MouseEvent): void {
+      if (menu.ref.current && !menu.ref.current.contains(e.target as Node)) setOpen(false)
+    }
+    document.addEventListener('mousedown', onDown)
+    return () => document.removeEventListener('mousedown', onDown)
+  }, [open])
+
+  function choose(run: () => void): void {
+    setOpen(false)
+    run()
+  }
+
+  return (
+    <div {...menu} style={{ position: 'relative', marginLeft: 'auto' }}>
+      <button
+        type="button"
+        className="btn small"
+        aria-haspopup="menu"
+        aria-expanded={open}
+        onClick={() => setOpen((v) => !v)}
+        style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}
+      >
+        <FileStack size={15} aria-hidden="true" />
+        Templates
+      </button>
+      {open && (
+        <div
+          className="picker-menu"
+          role="menu"
+          aria-label="Templates"
+          style={{ position: 'absolute', top: '100%', right: 0, marginTop: 4, minWidth: 220, maxWidth: 320, maxHeight: 320, zIndex: 20 }}
+        >
+          {templates.length === 0 && (
+            <div className="picker-menu-row-hint" style={{ padding: '6px 8px' }}>
+              No templates yet
+            </div>
+          )}
+          {templates.map((t) => (
+            <button
+              key={t.id}
+              type="button"
+              className="picker-menu-row"
+              role="menuitem"
+              title="Insert at the cursor"
+              onClick={() =>
+                choose(() => editor.chain().focus().insertContent(t.markdown, { contentType: 'markdown' }).run())
+              }
+            >
+              <span>{t.name}</span>
+            </button>
+          ))}
+          <button
+            type="button"
+            className="picker-menu-row"
+            role="menuitem"
+            disabled={editor.isEmpty}
+            style={{ borderTop: '1px solid var(--color-border)' }}
+            onClick={() => choose(onSaveAs)}
+          >
+            Save as template…
+          </button>
+          <button type="button" className="picker-menu-row" role="menuitem" onClick={() => choose(onManage)}>
+            Manage templates…
+          </button>
+        </div>
+      )}
+    </div>
+  )
+}
+
+function SaveTemplateRow({
+  name,
+  onChange,
+  onSave,
+  onCancel
+}: {
+  name: string
+  onChange: (name: string) => void
+  onSave: () => void
+  onCancel: () => void
+}): JSX.Element {
+  const replacing = useSessionNoteTemplatesStore((s) => (name.trim() ? s.findByName(name) : undefined))
+  return (
+    <div className="session-notes-link-row">
+      <input
+        autoFocus
+        className="field-input"
+        aria-label="Template name"
+        placeholder="Template name"
+        value={name}
+        onChange={(e) => onChange(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' && name.trim()) {
+            e.preventDefault()
+            onSave()
+          } else if (e.key === 'Escape') {
+            e.preventDefault()
+            onCancel()
+          }
+        }}
+      />
+      <button type="button" className="btn small" disabled={!name.trim()} onClick={onSave}>
+        {replacing ? `Replace “${replacing.name}”` : 'Save template'}
+      </button>
+      <button type="button" className="btn small" onClick={onCancel}>
+        Cancel
+      </button>
     </div>
   )
 }
