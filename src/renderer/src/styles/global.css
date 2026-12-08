@@ -2253,7 +2253,7 @@ input[type='checkbox']:focus-visible {
   box-shadow: 0 4px 12px var(--color-shadow);
 }
 
-.patchbay-empty {
+.canvas-empty {
   position: absolute;
   inset: 0;
   z-index: 15;

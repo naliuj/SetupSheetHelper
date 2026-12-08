@@ -10,7 +10,8 @@ import { useNavigationStore } from '@renderer/state/navigationStore'
 import { endPaletteDrag, startPaletteDrag } from '@renderer/state/paletteDragStore'
 import CustomBlockModal from './CustomBlockModal'
 
-export default function InstrumentPalette(): JSX.Element {
+export default function InstrumentPalette(): JSX.Element | null {
+  const layoutMissing = useLayoutStoreState((s) => s.layoutMissing)
   const blocks = useLayoutStoreState((s) => s.blocks)
   const addBlock = useLayoutStoreState((s) => s.addBlock)
   const requestNewNote = useLayoutStoreState((s) => s.requestNewNote)
@@ -46,6 +47,9 @@ export default function InstrumentPalette(): JSX.Element {
     const { x, y } = staggeredPosition(blocks.length)
     addBlock({ label: title, shape: 'rect', color, x, y, personName, labelColor })
   }
+
+  // Nothing to place blocks on until the canvas's upload card is answered.
+  if (layoutMissing) return null
 
   return (
     <div
