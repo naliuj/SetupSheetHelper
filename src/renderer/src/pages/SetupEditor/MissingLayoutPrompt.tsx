@@ -16,6 +16,8 @@ export default function MissingLayoutPrompt({ studioId, setupId }: Props): JSX.E
   const [picked, setPicked] = useState<{ sourcePath: string; fileName: string } | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  // Set by Back, so the Upload button takes focus only when the user came back to it, not on first open.
+  const [cameBack, setCameBack] = useState(false)
   const setupStoreApi = useSetupStoreApi()
 
   // Brand-new, never-saved setups have no id yet — get one the same way save-as-template does,
@@ -45,7 +47,7 @@ export default function MissingLayoutPrompt({ studioId, setupId }: Props): JSX.E
     await apply(id)
   }
 
-  const errorLine = error && <span style={{ display: 'block', marginTop: 8, color: 'var(--color-danger)' }}>{error}</span>
+  const errorLine = error && <span role="alert" style={{ display: 'block', marginTop: 8, color: 'var(--color-danger)' }}>{error}</span>
 
   if (picked) {
     return (
@@ -60,6 +62,7 @@ export default function MissingLayoutPrompt({ studioId, setupId }: Props): JSX.E
       >
         <button
           className="btn primary"
+          autoFocus
           disabled={busy}
           onClick={() =>
             void run(
@@ -88,6 +91,7 @@ export default function MissingLayoutPrompt({ studioId, setupId }: Props): JSX.E
           onClick={() => {
             setPicked(null)
             setError(null)
+            setCameBack(true)
           }}
         >
           Back
@@ -107,6 +111,7 @@ export default function MissingLayoutPrompt({ studioId, setupId }: Props): JSX.E
     >
       <button
         className="btn primary"
+        autoFocus={cameBack}
         disabled={busy}
         onClick={() =>
           void run(async () => {

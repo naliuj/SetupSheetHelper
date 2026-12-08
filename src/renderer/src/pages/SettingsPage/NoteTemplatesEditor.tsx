@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useEscapeToClose } from '@renderer/hooks/useEscapeToClose'
 import { useModalDialog } from '@renderer/hooks/useModalDialog'
 import { useSessionNoteTemplatesStore, type SessionNoteTemplate } from '@renderer/state/sessionNoteTemplatesStore'
@@ -10,6 +10,7 @@ export default function NoteTemplatesEditor(): JSX.Element {
   const templates = useSessionNoteTemplatesStore((s) => s.templates)
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [deleteTarget, setDeleteTarget] = useState<SessionNoteTemplate | null>(null)
+  const newButtonRef = useRef<HTMLButtonElement>(null)
 
   useEffect(() => {
     void useSessionNoteTemplatesStore.getState().load()
@@ -34,7 +35,7 @@ export default function NoteTemplatesEditor(): JSX.Element {
           Starting points for a setup&rsquo;s session notes. In the notes, Templates puts one in at the cursor, and
           Save as template&hellip; adds the notes here.
         </p>
-        <button type="button" className="btn small" onClick={addTemplate}>
+        <button ref={newButtonRef} type="button" className="btn small" onClick={addTemplate}>
           New template
         </button>
       </div>
@@ -80,6 +81,8 @@ export default function NoteTemplatesEditor(): JSX.Element {
                 onClick={() => {
                   useSessionNoteTemplatesStore.getState().remove(deleteTarget.id)
                   setSelectedId(null)
+                  // The dialog's opener (Delete template…) unmounts with the template, so focus has nowhere to return.
+                  newButtonRef.current?.focus()
                   setDeleteTarget(null)
                 }}
               >
