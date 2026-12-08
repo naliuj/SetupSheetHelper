@@ -197,7 +197,6 @@ textarea,
 .inline-form input,
 .inline-form select,
 .palette-input,
-.palette-select,
 .picker-trigger,
 .picker-menu-search,
 table.data-table td input:not([type='checkbox']),
@@ -625,9 +624,14 @@ input[type='checkbox']:disabled {
   font-size: 13px;
 }
 
-.palette-select {
+/* The shape picker: wide enough for "Rectangle", and as tall as the text boxes beside it. */
+.palette-shape {
+  flex: none;
+  width: 116px;
+}
+
+.palette-shape .picker-trigger {
   padding: 5px 8px;
-  font-size: 13px;
 }
 
 .palette-color {

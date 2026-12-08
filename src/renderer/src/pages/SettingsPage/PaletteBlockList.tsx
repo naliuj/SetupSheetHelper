@@ -9,7 +9,13 @@ import { DEFAULT_SWATCH } from '@shared/constants/swatches'
 import SwatchPicker from '@renderer/components/SwatchPicker'
 import TextColorPicker from '@renderer/components/TextColorPicker'
 import PaletteBlockChip from './PaletteBlockChip'
+import PickerSelect, { type PickerOption } from '@renderer/components/PickerSelect'
 import { fadeOutOnRemove, listMotion } from '@renderer/utils/motion'
+
+const SHAPES: PickerOption<'rect' | 'circle'>[] = [
+  { value: 'rect', label: 'Rectangle' },
+  { value: 'circle', label: 'Circle' }
+]
 
 interface Props {
   category: string
@@ -138,14 +144,13 @@ function BlockRow({
         title="Default text color"
         fill={item.color}
       />
-      <select
-        className="palette-select"
+      <PickerSelect
+        className="palette-shape"
+        label="Shape"
         value={item.shape}
-        onChange={(e) => onUpdate(item.id, { shape: e.target.value as 'rect' | 'circle' })}
-      >
-        <option value="rect">Rectangle</option>
-        <option value="circle">Circle</option>
-      </select>
+        options={SHAPES}
+        onChange={(shape) => onUpdate(item.id, { shape })}
+      />
       <MoveToMenu categories={otherCategories} onPick={(c) => onMoveTo(item.id, c)} />
       <button
         className={item.isBuiltin ? 'btn small' : 'btn small danger'}
@@ -311,14 +316,7 @@ export default function PaletteBlockList({
           onChange={(e) => setAddLabel(e.target.value)}
           onKeyDown={(e) => e.key === 'Enter' && commitAdd()}
         />
-        <select
-          className="palette-select"
-          value={addShape}
-          onChange={(e) => setAddShape(e.target.value as 'rect' | 'circle')}
-        >
-          <option value="rect">Rectangle</option>
-          <option value="circle">Circle</option>
-        </select>
+        <PickerSelect className="palette-shape" label="Shape" value={addShape} options={SHAPES} onChange={setAddShape} />
         <SwatchPicker className="palette-color" value={addColor} onChange={(color) => setAddColor(color ?? DEFAULT_SWATCH)} />
         <TextColorPicker
           value={addLabelColor}
