@@ -31,7 +31,7 @@ import { captureLayoutImage, type LayoutCaptureResult } from './captureLayoutIma
 import SpreadsheetExportModal from './SpreadsheetExportModal'
 import { renderPatchbayImage, type PatchbayImageResult } from './patchbay/renderPatchbayImage'
 import type { SetupColumnKey } from '@shared/constants/setupColumns'
-import RequireLayoutFileModal from './RequireLayoutFileModal'
+import { nextModeWithContent } from '@shared/utils/nextModeWithContent'
 import OpenAlongsideModal from './OpenAlongsideModal'
 import { useBufferedField } from './table/useBufferedField'
 import { GENERIC_INSTRUMENT_TYPE } from './table/tableConstants'
@@ -110,11 +110,6 @@ export default function SetupToolbar({
   // the toggle; the choice is then remembered, matching defaultPdfExportColoredRows.
   const [defaultSpreadsheetLayout, setDefaultSpreadsheetLayout] = useState(false)
   const [defaultSpreadsheetPatchbay, setDefaultSpreadsheetPatchbay] = useState(false)
-  const [layoutGateOpen, setLayoutGateOpen] = useState(false)
-  // Which action the "no room layout yet" gate should complete once the user picks/commits a
-  // file — toggling Layout Mode locally, or opening it in the standalone window. Set right before
-  // the gate opens; read once in its onResolved handler below.
-  const [layoutGatePurpose, setLayoutGatePurpose] = useState<'local' | 'popout'>('local')
   const [notesOpen, setNotesOpen] = useState(false)
   const [splitPickerOpen, setSplitPickerOpen] = useState(false)
 
@@ -469,66 +464,41 @@ export default function SetupToolbar({
     return currentSetupId != null && useLayoutWindowStore.getState().openForSetupId === currentSetupId
   }
 
-  // Layout Mode requires an effective room layout first (this setup's own override, or the
-  // studio's shared file) — leaving Layout Mode is always allowed, but entering it checks and, if
-  // neither exists, opens a blocking prompt instead of switching.
   /** Patchbay Mode needs nothing first — a studio without a drawing gets an upload prompt on the
-   *  canvas itself. Toggling from Patchbay Mode returns to Table Mode. */
+   *  canvas itself, and Layout Mode does the same for a setup without a room layout. Toggling from
+   *  Patchbay Mode returns to Table Mode. */
   function requestPatchbayMode(): void {
     onToggleMode(mode === 'patchbay' ? 'table' : 'patchbay')
   }
 
-  /** The Table | Layout | Patchbay switch: Layout goes through the same room-layout gate as the
-   *  toggle. */
+  /** The Table | Layout | Patchbay switch. Entering Layout Mode while it's popped out would set a
+   *  mode SetupEditor deliberately doesn't mount anything for; the Layout button is disabled then,
+   *  and this covers any other caller. */
   function requestMode(next: EditorMode): void {
     if (next === mode) return
-    if (next === 'layout') void requestToggleMode()
-    else onToggleMode(next)
+    if (next === 'layout' && isPoppedOutNow(setupStoreApi.getState().setupId)) return
+    onToggleMode(next)
   }
 
-  /** Cmd+L: Table → Layout → Patchbay → Table. Layout is skipped when it can't open here (popped
-   *  out, or no room layout yet), so the shortcut never stalls on the upload prompt; the Layout
-   *  button still shows that prompt. */
+  /** Cmd+L: Table → Layout → Patchbay → Table, through only the modes that have something to show:
+   *  Layout needs a room layout (and isn't popped out), Patchbay needs a drawing. With neither it
+   *  does nothing. The mode buttons still open an empty mode, with its upload prompt. */
   async function requestNextMode(): Promise<void> {
-    // onToggleMode is synchronous and cannot be refused, so announcing right after it is safe.
-    const go = (next: EditorMode): void => {
-      onToggleMode(next)
-      useToastStore.getState().announce(`${next === 'patchbay' ? 'Patchbay' : next === 'layout' ? 'Layout' : 'Table'} Mode`)
-    }
-    if (mode === 'layout') return go('patchbay')
-    if (mode === 'patchbay') return go('table')
     const currentSetupId = setupStoreApi.getState().setupId
-    if (!isPoppedOutNow(currentSetupId) && studioId) {
-      if (await window.api.layoutFile.getEffectiveForSetup(currentSetupId, studioId)) return go('layout')
-    }
-    go('patchbay')
+    const [hasLayout, hasPatchbay] = await Promise.all([
+      studioId && !isPoppedOutNow(currentSetupId)
+        ? window.api.layoutFile.getEffectiveForSetup(currentSetupId, studioId).then((l) => l != null)
+        : false,
+      studioHasPatchbay()
+    ])
+    const next = nextModeWithContent(mode, hasLayout, hasPatchbay)
+    if (!next) return
+    onToggleMode(next)
+    useToastStore.getState().announce(`${next === 'patchbay' ? 'Patchbay' : next === 'layout' ? 'Layout' : 'Table'} Mode`)
   }
 
-  async function requestToggleMode(): Promise<void> {
-    // Belt-and-suspenders alongside the disabled toggle button below: the keyboard shortcut
-    // (Cmd+L) routes through this same function regardless of the button's disabled state, and
-    // entering 'layout' locally while popped out would set a mode SetupEditor deliberately
-    // doesn't mount anything for.
-    const currentSetupId = setupStoreApi.getState().setupId
-    if (isPoppedOutNow(currentSetupId)) return
-    if (mode === 'layout') {
-      onToggleMode('table')
-      return
-    }
-    // setupId stays null for an unsaved setup on purpose — getEffectiveForSetup then reports the
-    // studio's shared layout, which is exactly the right answer for a setup with no override yet.
-    const effective = studioId ? await window.api.layoutFile.getEffectiveForSetup(currentSetupId, studioId) : null
-    if (effective) {
-      onToggleMode('layout')
-    } else {
-      setLayoutGatePurpose('local')
-      setLayoutGateOpen(true)
-    }
-  }
-
-  /** Opens this setup's layout in the standalone window, or focuses it if it's already open —
-   *  same "no room layout yet" gate as the local toggle above, reusing the same modal rather than
-   *  duplicating the check. */
+  /** Opens this setup's layout in the standalone window, or focuses it if it's already open. A
+   *  setup with no room layout yet gets the same upload prompt there as on Layout Mode's canvas. */
   async function requestPopOut(): Promise<void> {
     const currentSetupId = setupStoreApi.getState().setupId
     if (isPoppedOutNow(currentSetupId)) {
@@ -536,13 +506,7 @@ export default function SetupToolbar({
       return
     }
     if (!studioId || !currentSetupId) return
-    const effective = await window.api.layoutFile.getEffectiveForSetup(currentSetupId, studioId)
-    if (effective) {
-      await openLayoutWindow(currentSetupId, studioId)
-    } else {
-      setLayoutGatePurpose('popout')
-      setLayoutGateOpen(true)
-    }
+    await openLayoutWindow(currentSetupId, studioId)
   }
 
   async function openLayoutWindow(targetSetupId: number, targetStudioId: number): Promise<void> {
@@ -563,23 +527,6 @@ export default function SetupToolbar({
 
     window.api.layoutWindow.open(targetSetupId, targetStudioId)
   }
-
-  // `mode` is global nav state, not reset per-setup — if the user was in Layout Mode on a
-  // previous setup and opens a different one directly into Layout Mode, requestToggleMode's own
-  // gate (only triggered by the toggle button click) never runs. Re-check whenever a setup mounts
-  // (or changes) already in Layout Mode, so the gate still fires instead of silently showing an
-  // empty canvas.
-  useEffect(() => {
-    if (mode !== 'layout' || !studioId) return
-    let cancelled = false
-    window.api.layoutFile.getEffectiveForSetup(setupId, studioId).then((effective) => {
-      if (!cancelled && !effective) setLayoutGateOpen(true)
-    })
-    return () => {
-      cancelled = true
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [studioId, setupId])
 
   // One handler per rebindable action (see KEYBIND_ACTIONS), shared by both dispatch paths below:
   // the native menu's mouse-click IPC message, and the keyboard shortcut matcher. `open-settings`
@@ -916,33 +863,6 @@ export default function SetupToolbar({
           defaultIncludePatchbay={defaultSpreadsheetPatchbay}
           onClose={() => setSpreadsheetModalOpen(false)}
           onExport={performSpreadsheetExport}
-        />
-      )}
-      {layoutGateOpen && studioId && (
-        <RequireLayoutFileModal
-          studioId={studioId}
-          setupId={setupId}
-          onResolved={() => {
-            setLayoutGateOpen(false)
-            // studioId/setupId don't change just because the gate resolved (a fresh setup's id
-            // may already exist, and the studio's id never changes) — LayoutBackground's own
-            // fetch effect wouldn't otherwise know to re-run and pick up the newly-set layout.
-            // Only matters for the local-toggle path: the standalone window fetches its own
-            // effective layout fresh when it opens, so it has no stale version to bump.
-            if (layoutGatePurpose === 'popout' && setupId && studioId) {
-              void openLayoutWindow(setupId, studioId)
-            } else {
-              layoutStoreApi.getState().bumpLayoutBackgroundVersion()
-              onToggleMode('layout')
-            }
-          }}
-          onCancel={() => {
-            setLayoutGateOpen(false)
-            // Covers both the manual-toggle gate (already 'table', a harmless no-op) and the
-            // mount-time gate above (arrived already in 'layout' with nothing to show) — either
-            // way, canceling should never leave an empty Layout Mode canvas on screen.
-            onToggleMode('table')
-          }}
         />
       )}
       {splitPickerOpen && studioId && (

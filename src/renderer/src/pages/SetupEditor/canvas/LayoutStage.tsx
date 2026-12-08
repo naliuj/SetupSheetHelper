@@ -36,6 +36,7 @@ import {
 } from '@shared/constants/layoutNotes'
 import type { RoomLayoutBlockDraft } from '@shared/types/setup'
 import ContextMenu from './ContextMenu'
+import MissingLayoutPrompt from '../MissingLayoutPrompt'
 import CustomBlockModal from '../palette/CustomBlockModal'
 import Icon from '@renderer/components/Icon'
 
@@ -335,6 +336,9 @@ export default function LayoutStage({ studioId, stageRef, active, paneActive = t
   // The handle grabbed at the start of the current resize — see boundTransformBox.
   const grabbedAnchorRef = useRef<string | null>(null)
   const [imageSize, setImageSize] = useState({ width: 900, height: 650 })
+  // No room layout at all: the upload card stands in for the canvas, as in Patchbay Mode.
+  const layoutMissing = useLayoutStoreState((s) => s.layoutMissing)
+  const setLayoutMissing = useLayoutStoreState((s) => s.setLayoutMissing)
   const [containerSize, setContainerSize] = useState({ width: 900, height: 650 })
   const [blockMenu, setBlockMenu] = useState<{ blockId: number | string; x: number; y: number } | null>(null)
   const [canvasMenu, setCanvasMenu] = useState<{ x: number; y: number; canvasX: number; canvasY: number } | null>(
@@ -878,7 +882,7 @@ export default function LayoutStage({ studioId, stageRef, active, paneActive = t
   function handleDragOver(e: React.DragEvent<HTMLDivElement>): void {
     e.preventDefault()
     const payload = usePaletteDragStore.getState().payload
-    if (!payload || !active) return
+    if (!payload || !active || layoutMissing) return
     e.dataTransfer.dropEffect = 'copy'
     const pos = toCanvasCoords(e.clientX, e.clientY)
     if (!pos) return
@@ -907,7 +911,7 @@ export default function LayoutStage({ studioId, stageRef, active, paneActive = t
       const ghost = paletteGhostRef.current
       clearPaletteGhost()
       const raw = e.dataTransfer.getData('application/json')
-      if (!raw) return
+      if (!raw || layoutMissing) return
 
       let payload: PaletteDragPayload
       try {
@@ -935,7 +939,7 @@ export default function LayoutStage({ studioId, stageRef, active, paneActive = t
       })
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [addBlock, stageRef, imageSize, startNewNote]
+    [addBlock, stageRef, imageSize, startNewNote, layoutMissing]
   )
 
   function handleStageContextMenu(e: Konva.KonvaEventObject<PointerEvent>): void {
@@ -1144,7 +1148,8 @@ export default function LayoutStage({ studioId, stageRef, active, paneActive = t
       {palettePayload && active && paneActive && (
         <PaletteDragFloat payload={palettePayload} scale={finalScale} accent={accent} hidden={paletteOverCanvas} />
       )}
-      {markupOn && active && (
+      {layoutMissing && <MissingLayoutPrompt studioId={studioId} setupId={setupId} />}
+      {markupOn && active && !layoutMissing && (
         <MarkupToolbar
           ref={toolbarRef}
           tool={markupTool}
@@ -1167,7 +1172,8 @@ export default function LayoutStage({ studioId, stageRef, active, paneActive = t
           }}
         />
       )}
-      <div className="layout-canvas-topbar">
+      {/* With no layout there is nothing to place blocks on, so the upload card speaks alone. */}
+      <div className="layout-canvas-topbar" hidden={layoutMissing}>
         <div ref={zoomControlsRef} className="layout-canvas-zoom">
           <button
             className="btn small"
@@ -1224,6 +1230,7 @@ export default function LayoutStage({ studioId, stageRef, active, paneActive = t
         </div>
       </div>
       <div
+        hidden={layoutMissing}
         style={{
           position: 'absolute',
           bottom: 8,
@@ -1274,9 +1281,10 @@ export default function LayoutStage({ studioId, stageRef, active, paneActive = t
             studioId={studioId}
             setupId={setupId}
             onSize={(width, height) => setImageSize({ width, height })}
+            onMissing={setLayoutMissing}
           />
         </Layer>
-        <Layer listening={!drawing}>
+        <Layer listening={!drawing} visible={!layoutMissing}>
           {blocks.map((block) => {
             const shared = {
               ref: (node: Konva.Group | null) => {

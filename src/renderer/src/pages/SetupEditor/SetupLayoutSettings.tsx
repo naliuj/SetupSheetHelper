@@ -9,7 +9,7 @@ interface Props {
 }
 
 /** Setup Settings → Room layout: which floor plan this setup draws on, and the ways to change it
- *  after the first choice made in the "Room layout needed" dialog — its own file, a blank sheet,
+ *  after the first choice made in Layout Mode's "no room layout yet" card — its own file, a blank sheet,
  *  or back to the studio's shared layout. The studio's own layout is changed in the studio
  *  editor, since that reaches every setup in the studio. */
 export default function SetupLayoutSettings({ setupId, studioId }: Props): JSX.Element {
