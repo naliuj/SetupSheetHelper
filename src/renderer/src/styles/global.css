@@ -2504,6 +2504,11 @@ table.data-table tr.band-divider-row.is-active td {
   box-shadow: inset 4px 0 0 var(--color-accent);
 }
 .band-divider {
+  /* Positioned so its screen-reader-only "Active band" text is placed inside the sheet. Without it
+     that absolutely positioned text belonged to <body>: on an active band below the fold it
+     stretched the whole page, which then scrolled the toolbar away and left a blank strip at the
+     bottom. */
+  position: relative;
   display: flex;
   align-items: center;
   gap: 8px;
