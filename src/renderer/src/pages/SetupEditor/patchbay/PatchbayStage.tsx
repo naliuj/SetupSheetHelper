@@ -10,6 +10,7 @@ import { usePatchbayPrefsStore } from '@renderer/state/patchbayPrefsStore'
 import { useThemeColor } from '@renderer/hooks/useThemeColor'
 import Icon from '@renderer/components/Icon'
 import { PAPER_SHADOW } from '../canvas/LayoutBackground'
+import CanvasEmptyPrompt from '../CanvasEmptyPrompt'
 import { appFileUrl, PDF_RENDER_SCALE, renderPdfPage } from '../canvas/renderPdfPage'
 import { useMiddleButtonPan } from '../canvas/useMiddleButtonPan'
 import PatchbayCable from './PatchbayCable'
@@ -676,14 +677,11 @@ export default function PatchbayStage({ studioId, stageRef, active, paneActive }
       }}
     >
       {patchbay === 'none' && (
-        <div className="patchbay-empty">
-          <div className="card" style={{ maxWidth: 420, textAlign: 'center' }}>
-            <p style={{ marginTop: 0 }}>This studio doesn&apos;t have a patchbay drawing yet.</p>
-            <button className="btn primary" onClick={() => void upload()} disabled={uploading}>
-              {uploading ? 'Importing…' : 'Upload patchbay PDF…'}
-            </button>
-          </div>
-        </div>
+        <CanvasEmptyPrompt message="This studio doesn't have a patchbay drawing yet.">
+          <button className="btn primary" onClick={() => void upload()} disabled={uploading}>
+            {uploading ? 'Importing…' : 'Upload patchbay PDF…'}
+          </button>
+        </CanvasEmptyPrompt>
       )}
       {patchbay !== 'none' && (
         <div className="layout-canvas-topbar patchbay-topbar">

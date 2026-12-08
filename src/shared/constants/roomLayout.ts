@@ -1,4 +1,4 @@
-// Blank-sheet convention for Layout Mode's "Continue with a Blank Sheet" option. Uses the same
+// Blank-sheet convention for Layout Mode's "Use a blank sheet" option. Uses the same
 // 144 px/inch convention the PDF layout-file render path already implies (LayoutBackground's
 // RENDER_SCALE = 2 applied to a PDF's native 72 pt/inch), so a blank sheet sits at the same
 // effective resolution as an uploaded PDF floor plan rather than introducing a second convention.

@@ -478,6 +478,61 @@ input[type='checkbox']:disabled {
   padding: 16px;
 }
 
+/* Settings: the grouped section list, with the chosen section's panel beside it. Wraps so the list
+   sits above the panel in a narrow window. Rows match the Layout Palette's category rail. */
+.settings-layout {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  align-items: flex-start;
+}
+
+.settings-nav {
+  flex: 1 1 180px;
+  max-width: 220px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  padding: 0 8px 8px;
+}
+
+.settings-nav-heading {
+  margin: 14px 9px 4px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--color-text-dim);
+}
+
+.settings-nav-item {
+  display: block;
+  width: 100%;
+  margin-bottom: 2px;
+  padding: 8px 9px;
+  border: none;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--color-text);
+  font-size: 13px;
+  text-align: left;
+}
+
+.settings-nav-item:hover {
+  background: var(--color-surface-alt);
+}
+
+.settings-nav-item.active {
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+  font-weight: 600;
+}
+
+.settings-content {
+  flex: 999 1 480px;
+  min-width: 0;
+}
+
 .list-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
@@ -2426,7 +2481,7 @@ input[type='checkbox']:focus-visible {
   box-shadow: 0 4px 12px var(--color-shadow);
 }
 
-.patchbay-empty {
+.canvas-empty {
   position: absolute;
   inset: 0;
   z-index: 15;

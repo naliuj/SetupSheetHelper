@@ -103,10 +103,13 @@ interface LayoutState {
   gestureStartedAt: number | null
   beginGesture(): void
   endGesture(): void
-  /** Bumped whenever the Layout Mode gate resolves (blank sheet chosen, or a file committed to
-   *  the studio/setup) — LayoutBackground depends on this to know to re-fetch, since resolving
-   *  the gate doesn't change studioId/setupId (the effect's other deps) on its own. */
+  /** Bumped to make LayoutBackground re-fetch the effective layout when studioId/setupId (the
+   *  effect's other deps) haven't changed. */
   layoutBackgroundVersion: number
+  /** Set by the stage when this setup has no layout at all: the upload card covers the canvas, so
+   *  the blocks under it are hidden and must not be selected, added to or drawn on blind. */
+  layoutMissing: boolean
+  setLayoutMissing(missing: boolean): void
   /** The note being typed, or null. See NoteEdit. */
   noteEdit: NoteEdit | null
   /** Set when something outside the stage — the palette's note buttons, the Add Text Note keybind —
@@ -190,13 +193,20 @@ export function createLayoutStore(setupStoreApi: SetupStoreApi) {
       beginGesture: () => set({ gestureStartedAt: Date.now() }),
       endGesture: () => set({ gestureStartedAt: null }),
       layoutBackgroundVersion: 0,
+      layoutMissing: false,
+      setLayoutMissing: (missing) =>
+        set(missing ? { layoutMissing: true, selectedBlockIds: new Set(), markupOn: false } : { layoutMissing: false }),
       noteEdit: null,
       noteRequest: null,
       markupOn: false,
       markupHidden: false,
       // Turning markup on shows the marks — drawing onto a hidden layer would look like nothing
       // happened.
-      setMarkupOn: (on) => set(on ? { markupOn: true, markupHidden: false } : { markupOn: false }),
+      // The guards against layoutMissing below cover every caller (keybinds, menus, both windows).
+      setMarkupOn: (on) => {
+        if (on && get().layoutMissing) return
+        set(on ? { markupOn: true, markupHidden: false } : { markupOn: false })
+      },
       setMarkupHidden: (hidden) => set({ markupHidden: hidden }),
 
       // Cleared again AFTER each set: zundo records the pre-set state on every set(), so clearing
@@ -323,7 +333,10 @@ export function createLayoutStore(setupStoreApi: SetupStoreApi) {
           }
         }),
 
-      selectBlock: (id) => set({ selectedBlockIds: id != null ? new Set([id]) : new Set() }),
+      selectBlock: (id) => {
+        if (id != null && get().layoutMissing) return
+        set({ selectedBlockIds: id != null ? new Set([id]) : new Set() })
+      },
 
       toggleBlock: (id) =>
         set((state) => {
@@ -335,7 +348,10 @@ export function createLayoutStore(setupStoreApi: SetupStoreApi) {
 
       selectBlocksInRect: (ids) => set({ selectedBlockIds: new Set(ids) }),
 
-      selectAllBlocks: () => set((state) => ({ selectedBlockIds: new Set(state.blocks.map((b) => b.id)) })),
+      selectAllBlocks: () => {
+        if (get().layoutMissing) return
+        set((state) => ({ selectedBlockIds: new Set(state.blocks.map((b) => b.id)) }))
+      },
 
       setZoomPan: (zoomScale, panX, panY) =>
         set({ zoomScale: Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, zoomScale)), panX, panY }),
@@ -489,7 +505,10 @@ export function createLayoutStore(setupStoreApi: SetupStoreApi) {
         }))
       },
 
-      requestNewNote: (preset) => set((state) => ({ noteRequest: { preset, seq: (state.noteRequest?.seq ?? 0) + 1 } })),
+      requestNewNote: (preset) => {
+        if (get().layoutMissing) return
+        set((state) => ({ noteRequest: { preset, seq: (state.noteRequest?.seq ?? 0) + 1 } }))
+      },
 
       startNewNote: (preset, at) => {
         get().commitNoteEdit()

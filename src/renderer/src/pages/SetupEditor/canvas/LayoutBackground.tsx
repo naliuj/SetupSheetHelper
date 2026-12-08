@@ -20,6 +20,8 @@ interface Props {
   studioId: number
   setupId: number | null
   onSize: (width: number, height: number) => void
+  /** Whether this setup has no layout at all, once the lookup answers. */
+  onMissing: (missing: boolean) => void
 }
 
 function loadImage(url: string): Promise<{ image: HTMLImageElement; width: number; height: number }> {
@@ -31,7 +33,7 @@ function loadImage(url: string): Promise<{ image: HTMLImageElement; width: numbe
   })
 }
 
-export default function LayoutBackground({ studioId, setupId, onSize }: Props): JSX.Element | null {
+export default function LayoutBackground({ studioId, setupId, onSize, onMissing }: Props): JSX.Element | null {
   // The drawn size, in room pixels. For a PDF or a legacy image it is the bitmap's own size; for
   // any other image it is the image fitted to a Letter page (normalizedLayoutSize).
   const [image, setImage] = useState<{ source: HTMLCanvasElement | HTMLImageElement; width: number; height: number } | null>(
@@ -51,7 +53,9 @@ export default function LayoutBackground({ studioId, setupId, onSize }: Props): 
 
     async function render(): Promise<void> {
       const effective = await window.api.layoutFile.getEffectiveForSetup(setupId, studioId)
-      if (!effective || cancelled) return
+      if (cancelled) return
+      onMissing(!effective)
+      if (!effective) return
 
       if (effective.kind === 'blank') {
         setBlank(true)

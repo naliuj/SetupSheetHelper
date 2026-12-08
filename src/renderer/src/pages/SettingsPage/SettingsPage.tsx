@@ -26,7 +26,6 @@ import FeedbackForm from './FeedbackForm'
 import AccessibilityEditor from './AccessibilityEditor'
 import NoteTemplatesEditor from './NoteTemplatesEditor'
 import ManagePresetsModal from '../PresetManager/ManagePresetsModal'
-import { useSlideIndicator } from '@renderer/hooks/useSlideIndicator'
 
 type Subview =
   | { kind: 'main' }
@@ -62,9 +61,10 @@ const TAB_IDS: Tab[] = [
   'palette',
   'feedback'
 ]
+const TAB_GROUPS = ['App', 'Setup Sheets', 'Gear', 'Data & Help'] as const
+type TabGroup = (typeof TAB_GROUPS)[number]
 
 export default function SettingsPage(): JSX.Element {
-  const tabStrip = useSlideIndicator<HTMLDivElement>()
   const goToHome = useNavigationStore((s) => s.goToHome)
   const closeSettings = useNavigationStore((s) => s.closeSettings)
   const themePreference = useThemeStore((s) => s.preference)
@@ -96,19 +96,22 @@ export default function SettingsPage(): JSX.Element {
   const [managePresetsOpen, setManagePresetsOpen] = useState(false)
   const [importFeedback, setImportFeedback] = useState<ImportFeedback | null>(null)
 
-  const TABS: { id: Tab; label: string }[] = [
-    { id: 'general', label: 'General' },
-    { id: 'columns', label: 'Columns' },
-    { id: 'noteTemplates', label: 'Note Templates' },
-    { id: 'theme', label: 'Theme' },
-    { id: 'accessibility', label: 'Accessibility' },
-    { id: 'pdfLayout', label: 'PDF Layout' },
-    { id: 'keybinds', label: 'Keybinds' },
-    { id: 'personalGear', label: 'Personal Gear Locker' },
-    ...(berkleeFeaturesEnabled ? [{ id: 'facultyReserve' as const, label: 'Faculty Reserve' }] : []),
-    { id: 'palette', label: 'Layout Palette' },
-    { id: 'backup', label: 'Import/Export' },
-    { id: 'feedback', label: 'Feedback' }
+  // Listed in sidebar order: grouped under TAB_GROUPS' headings, in this order within each.
+  const TABS: { id: Tab; label: string; group: TabGroup }[] = [
+    { id: 'general', label: 'General', group: 'App' },
+    { id: 'theme', label: 'Theme', group: 'App' },
+    { id: 'accessibility', label: 'Accessibility', group: 'App' },
+    { id: 'keybinds', label: 'Keybinds', group: 'App' },
+    { id: 'columns', label: 'Columns', group: 'Setup Sheets' },
+    { id: 'noteTemplates', label: 'Note Templates', group: 'Setup Sheets' },
+    { id: 'pdfLayout', label: 'PDF Layout', group: 'Setup Sheets' },
+    { id: 'palette', label: 'Layout Palette', group: 'Setup Sheets' },
+    { id: 'personalGear', label: 'Personal Gear Locker', group: 'Gear' },
+    ...(berkleeFeaturesEnabled
+      ? [{ id: 'facultyReserve' as const, label: 'Faculty Reserve', group: 'Gear' as const }]
+      : []),
+    { id: 'backup', label: 'Import/Export', group: 'Data & Help' },
+    { id: 'feedback', label: 'Feedback', group: 'Data & Help' }
   ]
 
   // If Berklee features get disabled while the Faculty Reserve tab is selected, fall back to
@@ -231,243 +234,253 @@ export default function SettingsPage(): JSX.Element {
         </button>
       </div>
 
-      <div ref={tabStrip.groupRef} className="inline-form slide-group" style={{ marginBottom: 16 }}>
-        {TABS.map((tab) => (
-          <button
-            key={tab.id}
-            className={activeTab === tab.id ? 'btn primary' : 'btn'}
-            onClick={() => setActiveTab(tab.id)}
-          >
-            {tab.label}
-          </button>
-        ))}
-        {tabStrip.indicator}
-      </div>
-
-      {activeTab === 'general' && (
-        <div className="panel">
-          <div>
-            <label htmlFor="default-engineer-name" style={{ display: 'block', marginBottom: 4 }}>
-              Default engineer name
-            </label>
-            <input
-              id="default-engineer-name"
-              value={defaultEngineerName}
-              onChange={(e) => setDefaultEngineerName(e.target.value)}
-              onBlur={handleDefaultEngineerNameBlur}
-              placeholder="e.g. Julian Rose"
-              style={{ width: 240 }}
-            />
-            <p className="card-sub" style={{ marginTop: 4 }}>Prefills the Engineer field on every new setup.</p>
-          </div>
-
-          <div style={{ marginTop: 20 }}>
-            {/* role=group rather than a <label>: a label before a row of buttons points at nothing,
-                so a screen reader would announce four unexplained buttons. Same pattern as the
-                Accessibility tab's contrast picker. */}
-            <div id="home-layout-label" style={{ marginBottom: 6 }}>
-              Home screen layout
-            </div>
-            <div
-              className="inline-form"
-              style={{ marginTop: 0, flexWrap: 'wrap' }}
-              role="group"
-              aria-labelledby="home-layout-label"
-            >
-              {HOME_LAYOUTS.map((l) => (
+      <div className="settings-layout">
+        <nav className="settings-nav" aria-label="Settings sections">
+          {TAB_GROUPS.map((group, i) => (
+            <div key={group} role="group" aria-labelledby={`settings-group-${i}`}>
+              <div id={`settings-group-${i}`} className="settings-nav-heading">
+                {group}
+              </div>
+              {TABS.filter((tab) => tab.group === group).map((tab) => (
                 <button
-                  key={l.id}
-                  className={homeLayout === l.id ? 'btn primary' : 'btn'}
-                  aria-pressed={homeLayout === l.id}
-                  onClick={() => setHomeLayout(l.id)}
+                  key={tab.id}
+                  className={activeTab === tab.id ? 'settings-nav-item active' : 'settings-nav-item'}
+                  aria-current={activeTab === tab.id ? 'page' : undefined}
+                  onClick={() => setActiveTab(tab.id)}
                 >
-                  {l.label}
+                  {tab.label}
                 </button>
               ))}
             </div>
-            <p className="card-sub" style={{ marginTop: 4 }}>
-              {HOME_LAYOUTS.find((l) => l.id === homeLayout)?.description}
-            </p>
-          </div>
+          ))}
+        </nav>
+        <div className="settings-content">
+          {activeTab === 'general' && (
+            <div className="panel">
+              <div>
+                <label htmlFor="default-engineer-name" style={{ display: 'block', marginBottom: 4 }}>
+                  Default engineer name
+                </label>
+                <input
+                  id="default-engineer-name"
+                  value={defaultEngineerName}
+                  onChange={(e) => setDefaultEngineerName(e.target.value)}
+                  onBlur={handleDefaultEngineerNameBlur}
+                  placeholder="e.g. Julian Rose"
+                  style={{ width: 240 }}
+                />
+                <p className="card-sub" style={{ marginTop: 4 }}>Prefills the Engineer field on every new setup.</p>
+              </div>
 
-          <div style={{ marginTop: 20 }}>
-            <button className="btn" onClick={() => setManagePresetsOpen(true)}>
-              Manage channel presets…
-            </button>
-          </div>
+              <div style={{ marginTop: 20 }}>
+                {/* role=group rather than a <label>: a label before a row of buttons points at nothing,
+                    so a screen reader would announce four unexplained buttons. Same pattern as the
+                    Accessibility tab's contrast picker. */}
+                <div id="home-layout-label" style={{ marginBottom: 6 }}>
+                  Home screen layout
+                </div>
+                <div
+                  className="inline-form"
+                  style={{ marginTop: 0, flexWrap: 'wrap' }}
+                  role="group"
+                  aria-labelledby="home-layout-label"
+                >
+                  {HOME_LAYOUTS.map((l) => (
+                    <button
+                      key={l.id}
+                      className={homeLayout === l.id ? 'btn primary' : 'btn'}
+                      aria-pressed={homeLayout === l.id}
+                      onClick={() => setHomeLayout(l.id)}
+                    >
+                      {l.label}
+                    </button>
+                  ))}
+                </div>
+                <p className="card-sub" style={{ marginTop: 4 }}>
+                  {HOME_LAYOUTS.find((l) => l.id === homeLayout)?.description}
+                </p>
+              </div>
 
-          <div style={{ marginTop: 20 }}>
-            <ToggleSwitch
-              checked={berkleeFeaturesEnabled === true}
-              onChange={(on) => (on ? enableBerkleeFeatures() : disableBerkleeFeatures())}
-              label="Berklee features"
-            />
-            <p className="card-sub" style={{ marginTop: 4 }}>
-              Shows Berklee's studios, gear lists, and faculty reserve pool. Also adds a "Faculty Reserve" tab here
-              in Settings for gear shared across studios.
-            </p>
-          </div>
+              <div style={{ marginTop: 20 }}>
+                <button className="btn" onClick={() => setManagePresetsOpen(true)}>
+                  Manage channel presets…
+                </button>
+              </div>
 
-          <div
-            style={{
-              marginTop: 24,
-              paddingTop: 16,
-              borderTop: '1px solid var(--color-border)'
-            }}
-          >
-            <p className="card-sub" style={{ margin: 0 }}>Created by Julian Rose</p>
-            <p className="card-sub" style={{ margin: 0 }}>
-              Icon by Regan Kulig{' '}
-              <a
-                href="https://www.instagram.com/gagekaymusic"
-                target="_blank"
-                rel="noreferrer"
-                style={{ color: 'var(--color-accent)' }}
+              <div style={{ marginTop: 20 }}>
+                <ToggleSwitch
+                  checked={berkleeFeaturesEnabled === true}
+                  onChange={(on) => (on ? enableBerkleeFeatures() : disableBerkleeFeatures())}
+                  label="Berklee features"
+                />
+                <p className="card-sub" style={{ marginTop: 4 }}>
+                  Shows Berklee's studios, gear lists, and faculty reserve pool. Also adds a "Faculty Reserve" tab here
+                  in Settings for gear shared across studios.
+                </p>
+              </div>
+
+              <div
+                style={{
+                  marginTop: 24,
+                  paddingTop: 16,
+                  borderTop: '1px solid var(--color-border)'
+                }}
               >
-                @gagekaymusic
-              </a>
-            </p>
-            <p className="card-sub" style={{ margin: 0 }}>
-              <a
-                href="https://paypal.me/julianrose27"
-                target="_blank"
-                rel="noreferrer"
-                style={{ color: 'var(--color-accent)' }}
-              >
-                Donate (If you want)
-              </a>
-            </p>
-            <p className="card-sub" style={{ margin: 0 }}>
-              <a
-                href="https://github.com/naliuj/SetupSheetHelper"
-                target="_blank"
-                rel="noreferrer"
-                style={{ color: 'var(--color-accent)' }}
-              >
-                View source on GitHub
-              </a>
-            </p>
-          </div>
-        </div>
-      )}
+                <p className="card-sub" style={{ margin: 0 }}>Created by Julian Rose</p>
+                <p className="card-sub" style={{ margin: 0 }}>
+                  Icon by Regan Kulig{' '}
+                  <a
+                    href="https://www.instagram.com/gagekaymusic"
+                    target="_blank"
+                    rel="noreferrer"
+                    style={{ color: 'var(--color-accent)' }}
+                  >
+                    @gagekaymusic
+                  </a>
+                </p>
+                <p className="card-sub" style={{ margin: 0 }}>
+                  <a
+                    href="https://paypal.me/julianrose27"
+                    target="_blank"
+                    rel="noreferrer"
+                    style={{ color: 'var(--color-accent)' }}
+                  >
+                    Donate (If you want)
+                  </a>
+                </p>
+                <p className="card-sub" style={{ margin: 0 }}>
+                  <a
+                    href="https://github.com/naliuj/SetupSheetHelper"
+                    target="_blank"
+                    rel="noreferrer"
+                    style={{ color: 'var(--color-accent)' }}
+                  >
+                    View source on GitHub
+                  </a>
+                </p>
+              </div>
+            </div>
+          )}
 
-      {activeTab === 'columns' && (
-        <div className="panel">
-          <p style={{ marginTop: 0, marginBottom: 16, fontWeight: 600 }}>
-            This sets the default for new setups only — it won't change any setup you already have open. To
-            show/hide columns on an existing setup, use the Columns menu above its table instead.
-          </p>
-          <p className="card-sub" style={{ marginTop: 0, marginBottom: 16 }}>
-            Drag to set the left-to-right order.
-          </p>
-          <div style={{ maxWidth: 320 }}>
-            <ColumnOrderList
-              order={defaultColumnOrder}
-              visible={defaultVisibleColumns}
-              onReorder={setDefaultOrder}
-              onToggle={(key, on) =>
-                setDefaultColumns(
-                  on ? [...defaultVisibleColumns, key] : defaultVisibleColumns.filter((k) => k !== key)
-                )
-              }
-            />
-          </div>
-        </div>
-      )}
+          {activeTab === 'columns' && (
+            <div className="panel">
+              <p style={{ marginTop: 0, marginBottom: 16, fontWeight: 600 }}>
+                This sets the default for new setups only — it won't change any setup you already have open. To
+                show/hide columns on an existing setup, use the Columns menu above its table instead.
+              </p>
+              <p className="card-sub" style={{ marginTop: 0, marginBottom: 16 }}>
+                Drag to set the left-to-right order.
+              </p>
+              <div style={{ maxWidth: 320 }}>
+                <ColumnOrderList
+                  order={defaultColumnOrder}
+                  visible={defaultVisibleColumns}
+                  onReorder={setDefaultOrder}
+                  onToggle={(key, on) =>
+                    setDefaultColumns(
+                      on ? [...defaultVisibleColumns, key] : defaultVisibleColumns.filter((k) => k !== key)
+                    )
+                  }
+                />
+              </div>
+            </div>
+          )}
 
-      {activeTab === 'personalGear' && (
-        <div className="panel">
-          <p className="card-sub" style={{ marginTop: 0 }}>
-            Your own gear, always available in the mic/outboard pickers for every setup — persists across every
-            studio and project.
-          </p>
-          <PersonalGearEditor />
-        </div>
-      )}
+          {activeTab === 'personalGear' && (
+            <div className="panel">
+              <p className="card-sub" style={{ marginTop: 0 }}>
+                Your own gear, always available in the mic/outboard pickers for every setup — persists across every
+                studio and project.
+              </p>
+              <PersonalGearEditor />
+            </div>
+          )}
 
-      {activeTab === 'facultyReserve' && berkleeFeaturesEnabled && (
-        <div className="panel">
-          <FacultyReserveEditor />
-        </div>
-      )}
+          {activeTab === 'facultyReserve' && berkleeFeaturesEnabled && (
+            <div className="panel">
+              <FacultyReserveEditor />
+            </div>
+          )}
 
-      {activeTab === 'backup' && (
-        <div className="panel">
-          <ImportExportTab
-            feedback={importFeedback}
-            onDismissFeedback={() => setImportFeedback(null)}
-            onExportStudios={() => setSubview({ kind: 'export' })}
-            onImportStudios={handleImportClick}
-            onBrowseLibrary={() => {
-              setImportFeedback(null)
-              setSubview({ kind: 'browseLibrary' })
-            }}
-            onExportSetups={() => setSubview({ kind: 'exportSetups' })}
-            onImportSetups={handleImportSetupsClick}
-          />
-        </div>
-      )}
+          {activeTab === 'backup' && (
+            <div className="panel">
+              <ImportExportTab
+                feedback={importFeedback}
+                onDismissFeedback={() => setImportFeedback(null)}
+                onExportStudios={() => setSubview({ kind: 'export' })}
+                onImportStudios={handleImportClick}
+                onBrowseLibrary={() => {
+                  setImportFeedback(null)
+                  setSubview({ kind: 'browseLibrary' })
+                }}
+                onExportSetups={() => setSubview({ kind: 'exportSetups' })}
+                onImportSetups={handleImportSetupsClick}
+              />
+            </div>
+          )}
 
-      {activeTab === 'theme' && (
-        <div className="panel">
-          <div id="appearance-label" style={{ marginBottom: 6 }}>
-            Appearance
-          </div>
-          <div className="inline-form" style={{ marginTop: 0 }} role="group" aria-labelledby="appearance-label">
-            {THEME_PREFERENCES.map((t) => (
-              <button
-                key={t.id}
-                className={themePreference === t.id ? 'btn primary' : 'btn'}
-                aria-pressed={themePreference === t.id}
-                onClick={() => setThemePreference(t.id)}
-              >
-                {t.label}
-              </button>
-            ))}
-          </div>
-          <p className="card-sub" style={{ marginTop: 4 }}>
-            {THEME_PREFERENCES.find((t) => t.id === themePreference)?.description}
-            {/* Only Follow OS leaves any doubt about what you'll actually get, so only it says. */}
-            {themePreference === 'system' && ` Currently ${resolvedTheme === 'dark' ? 'dark' : 'light'}.`}
-          </p>
-        </div>
-      )}
+          {activeTab === 'theme' && (
+            <div className="panel">
+              <div id="appearance-label" style={{ marginBottom: 6 }}>
+                Appearance
+              </div>
+              <div className="inline-form" style={{ marginTop: 0 }} role="group" aria-labelledby="appearance-label">
+                {THEME_PREFERENCES.map((t) => (
+                  <button
+                    key={t.id}
+                    className={themePreference === t.id ? 'btn primary' : 'btn'}
+                    aria-pressed={themePreference === t.id}
+                    onClick={() => setThemePreference(t.id)}
+                  >
+                    {t.label}
+                  </button>
+                ))}
+              </div>
+              <p className="card-sub" style={{ marginTop: 4 }}>
+                {THEME_PREFERENCES.find((t) => t.id === themePreference)?.description}
+                {/* Only Follow OS leaves any doubt about what you'll actually get, so only it says. */}
+                {themePreference === 'system' && ` Currently ${resolvedTheme === 'dark' ? 'dark' : 'light'}.`}
+              </p>
+            </div>
+          )}
 
-      {activeTab === 'accessibility' && (
-        <div className="panel">
-          <AccessibilityEditor />
-        </div>
-      )}
+          {activeTab === 'accessibility' && (
+            <div className="panel">
+              <AccessibilityEditor />
+            </div>
+          )}
 
-      {activeTab === 'pdfLayout' && (
-        <div className="panel">
-          <PdfLayoutEditor />
-        </div>
-      )}
+          {activeTab === 'pdfLayout' && (
+            <div className="panel">
+              <PdfLayoutEditor />
+            </div>
+          )}
 
-      {activeTab === 'noteTemplates' && (
-        <div className="panel">
-          <NoteTemplatesEditor />
-        </div>
-      )}
+          {activeTab === 'noteTemplates' && (
+            <div className="panel">
+              <NoteTemplatesEditor />
+            </div>
+          )}
 
-      {activeTab === 'keybinds' && (
-        <div className="panel">
-          <KeybindsEditor />
-        </div>
-      )}
+          {activeTab === 'keybinds' && (
+            <div className="panel">
+              <KeybindsEditor />
+            </div>
+          )}
 
-      {activeTab === 'palette' && (
-        <div className="panel">
-          <PaletteEditor />
-        </div>
-      )}
+          {activeTab === 'palette' && (
+            <div className="panel">
+              <PaletteEditor />
+            </div>
+          )}
 
-      {activeTab === 'feedback' && (
-        <div className="panel">
-          <FeedbackForm />
+          {activeTab === 'feedback' && (
+            <div className="panel">
+              <FeedbackForm />
+            </div>
+          )}
         </div>
-      )}
+      </div>
 
       {managePresetsOpen && <ManagePresetsModal onClose={() => setManagePresetsOpen(false)} />}
     </div>
