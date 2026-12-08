@@ -3010,3 +3010,84 @@ table.data-table td.band-new-source input {
 .settings-nav .slide-indicator {
   border-radius: 7px;
 }
+
+/* Layout Palette: the category rail. The selection is a sliding indicator (PaletteCategoryRail),
+   hover tints fade in quickly and out slowly, and while a row is being dragged the selected row
+   draws its own fill again because the indicator can't follow the drag. */
+.palette-rail-row {
+  transition:
+    background-color 120ms var(--ease-out),
+    color 180ms var(--ease-out);
+}
+
+.palette-rail-row > * {
+  transition: color 180ms var(--ease-out);
+}
+
+.palette-rail-row:hover {
+  background: var(--color-surface-alt);
+  transition-duration: 60ms, 180ms;
+}
+
+.palette-rail-row.selected {
+  background: transparent;
+}
+
+.palette-rail.dragging .palette-rail-row.selected {
+  background: var(--color-accent);
+  transition: none;
+}
+
+.palette-rail .slide-indicator {
+  border-radius: 7px;
+}
+
+/* A row picked up to reorder lifts off the list: a shadow, and a slight grow unless motion is
+   reduced. `scale` composes with the drag library's inline transform rather than replacing it. */
+.sortable-lifted {
+  position: relative;
+  z-index: 1;
+  box-shadow: 0 6px 16px var(--color-shadow);
+  scale: calc(1 + 0.02 * var(--motion-move));
+  transition:
+    box-shadow 160ms var(--ease-out),
+    scale calc(var(--motion-move) * 160ms) var(--ease-out);
+}
+
+.palette-rail-row.sortable-lifted:not(.selected) {
+  background: var(--color-surface);
+}
+
+/* Switching categories: the blocks pane fades and rises into place. */
+.palette-pane-in {
+  animation: palette-pane-in 120ms var(--ease-out);
+}
+
+@keyframes palette-pane-in {
+  from {
+    opacity: 0;
+    transform: translateY(calc(var(--motion-rise) / 2));
+  }
+}
+
+/* A control that swaps in for another (Rename's text box, "+ New category"'s) fades in. */
+.fade-in-quick {
+  animation: fade-in-quick 120ms var(--ease-out);
+}
+
+@keyframes fade-in-quick {
+  from {
+    opacity: 0;
+  }
+}
+
+/* The color grid's swatches grow a little under the pointer, and the selected ring eases over. */
+.swatch-btn {
+  transition:
+    box-shadow 120ms var(--ease-out),
+    transform calc(var(--motion-move) * 120ms) var(--ease-out);
+}
+
+.swatch-btn:hover {
+  transform: scale(calc(1 + 0.12 * var(--motion-move)));
+}

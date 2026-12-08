@@ -58,11 +58,25 @@ export function installButtonRipple(): void {
 export function fadeOutOnRemove(node: HTMLElement, leavingClass: string, shouldFade?: () => boolean): void {
   // Read now, while it is still laid out: a detached element forgets how far it was scrolled.
   const scrollTop = node.scrollTop
+  // A menu placed against its row (position: absolute) would land in the page's corner once it is
+  // moved to body, so pin it where it is on screen.
+  const rect = getComputedStyle(node).position === 'fixed' ? null : node.getBoundingClientRect()
   queueMicrotask(() => {
     if (node.isConnected || (shouldFade && !shouldFade())) return
     node.classList.add(leavingClass)
     node.setAttribute('inert', '')
     node.setAttribute('aria-hidden', 'true')
+    if (rect) {
+      Object.assign(node.style, {
+        position: 'fixed',
+        top: `${rect.top}px`,
+        left: `${rect.left}px`,
+        width: `${rect.width}px`,
+        right: 'auto',
+        bottom: 'auto',
+        margin: '0'
+      })
+    }
     document.body.appendChild(node)
     node.scrollTop = scrollTop
     const remove = (): void => node.remove()
@@ -84,6 +98,12 @@ const LIST_CLOSE_MS = 160
 const LIST_BULK_LIMIT = 3
 /** Rows below the change that slide; past this they are well off screen. */
 const LIST_SLIDE_LIMIT = 60
+
+/** How far the rows after `row` sit below it: its height plus any gap (div rows have margins). */
+function rowPitch(row: HTMLElement): number {
+  const next = row.nextElementSibling
+  return next instanceof HTMLElement ? next.offsetTop - row.offsetTop : row.offsetHeight
+}
 
 function slideFollowing(start: Element | null, fromY: number, duration: number): void {
   let el = start
@@ -144,7 +164,7 @@ export function listMotion(list: HTMLElement | null): (() => void) | void {
         continue
       }
       row.animate([{ opacity: 0 }, { opacity: 1 }], { duration: LIST_ENTER_MS, easing: EASE_OUT })
-      slideFollowing(row.nextElementSibling, -row.offsetHeight, LIST_ENTER_MS)
+      slideFollowing(row.nextElementSibling, -rowPitch(row), LIST_ENTER_MS)
     }
 
     if (reduced) return
@@ -154,7 +174,7 @@ export function listMotion(list: HTMLElement | null): (() => void) | void {
       node.setAttribute('aria-hidden', 'true')
       const before = next?.parentNode === list ? next : prev?.parentNode === list ? prev.nextSibling : null
       list.insertBefore(node, before)
-      const height = node.offsetHeight
+      const height = rowPitch(node)
       const fade = node.animate([{ opacity: 1 }, { opacity: 0 }], {
         duration: LIST_FADE_OUT_MS,
         easing: EASE_IN,

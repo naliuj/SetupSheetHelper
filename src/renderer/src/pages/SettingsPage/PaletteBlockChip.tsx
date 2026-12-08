@@ -42,7 +42,14 @@ export default function PaletteBlockChip({
     // BOTH ends and showed a meaningless middle fragment. `anywhere` is the one value that lowers
     // min-content enough for the word to break and fit — see .card-title in global.css.
     overflowWrap: 'anywhere',
-    padding: '2px 4px'
+    padding: '2px 4px',
+    // A new color crossfades and a new shape morphs (corners round off) instead of snapping. The
+    // morph is movement, so reduced motion (--motion-move: 0) makes it instant; the color fade stays.
+    transition: [
+      'background-color 160ms var(--ease-out)',
+      'color 160ms var(--ease-out)',
+      ...['border-radius', 'width', 'height'].map((p) => `${p} calc(var(--motion-move) * 160ms) var(--ease-out)`)
+    ].join(', ')
   }
 
   if (shape === 'circle') {

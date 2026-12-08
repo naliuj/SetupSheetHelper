@@ -3,6 +3,7 @@ import { DndContext, closestCenter, type DragEndEvent } from '@dnd-kit/core'
 import { SortableContext, arrayMove, verticalListSortingStrategy, useSortable } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
 import { onDragOverTick, useSortableSensors } from '@renderer/hooks/useSortableSensors'
+import { useSlideIndicator } from '@renderer/hooks/useSlideIndicator'
 import { GripVertical, EyeOff } from 'lucide-react'
 
 export interface RailCategory {
@@ -22,6 +23,11 @@ interface Props {
   onCreateCategory(name: string): void
 }
 
+/** The fill (and the hover tint) come from CSS: .palette-rail-row in global.css. */
+function rowClass(selected: boolean, extra = ''): string {
+  return `palette-rail-row${selected ? ' selected' : ''}${extra}`
+}
+
 function rowStyle(selected: boolean): React.CSSProperties {
   return {
     display: 'flex',
@@ -32,7 +38,6 @@ function rowStyle(selected: boolean): React.CSSProperties {
     marginBottom: 2,
     cursor: 'pointer',
     fontSize: 13,
-    background: selected ? 'var(--color-accent)' : 'transparent',
     color: selected ? 'var(--color-on-accent)' : 'var(--color-text)',
     fontWeight: selected ? 600 : 400
   }
@@ -52,7 +57,8 @@ function CategoryRow({
     <div
       ref={setNodeRef}
       onClick={onSelect}
-      style={{ ...rowStyle(selected), transform: CSS.Transform.toString(transform), transition, opacity: isDragging ? 0.4 : 1 }}
+      className={rowClass(selected, isDragging ? ' sortable-lifted' : '')}
+      style={{ ...rowStyle(selected), transform: CSS.Transform.toString(transform), transition }}
     >
       <span
         className="drag-handle"
@@ -90,11 +96,17 @@ export default function PaletteCategoryRail({
 }: Props): JSX.Element {
   const sensors = useSortableSensors()
   const [creating, setCreating] = useState(false)
+  // The selection is a fill that slides between rows. While a row is dragged the fill can't follow
+  // it, so the selector stops matching (the fill hides) and the selected row draws its own; on drop
+  // the fill lands at once in its new place rather than sliding there.
+  const [dragging, setDragging] = useState(false)
+  const rail = useSlideIndicator<HTMLDivElement>(':scope:not(.dragging) > .palette-rail-row.selected')
   const [newName, setNewName] = useState('')
 
   const realNames = categories.filter((c) => !c.transient).map((c) => c.name)
 
   function handleDragEnd(event: DragEndEvent): void {
+    setDragging(false)
     const { active, over } = event
     if (!over || active.id === over.id) return
     const oldIndex = realNames.indexOf(active.id as string)
@@ -112,6 +124,8 @@ export default function PaletteCategoryRail({
 
   return (
     <div
+      ref={rail.groupRef}
+      className={dragging ? 'palette-rail slide-group dragging' : 'palette-rail slide-group'}
       style={{
         width: 240,
         flexShrink: 0,
@@ -125,11 +139,23 @@ export default function PaletteCategoryRail({
         Categories
       </div>
 
-      <DndContext sensors={sensors} collisionDetection={closestCenter} onDragOver={onDragOverTick} onDragEnd={handleDragEnd}>
+      <DndContext
+        sensors={sensors}
+        collisionDetection={closestCenter}
+        onDragStart={() => setDragging(true)}
+        onDragOver={onDragOverTick}
+        onDragEnd={handleDragEnd}
+        onDragCancel={() => setDragging(false)}
+      >
         <SortableContext items={realNames} strategy={verticalListSortingStrategy}>
           {categories.map((cat) =>
             cat.transient ? (
-              <div key={cat.name} style={{ ...rowStyle(selection === cat.name), paddingLeft: 32 }} onClick={() => onSelect(cat.name)}>
+              <div
+                key={cat.name}
+                className={rowClass(selection === cat.name, ' fade-in-quick')}
+                style={{ ...rowStyle(selection === cat.name), paddingLeft: 32 }}
+                onClick={() => onSelect(cat.name)}
+              >
                 <span style={{ flex: 1, fontStyle: 'italic' }}>{cat.name}</span>
                 <span style={{ fontSize: 11 }}>new</span>
               </div>
@@ -148,7 +174,7 @@ export default function PaletteCategoryRail({
       {creating ? (
         <input
           autoFocus
-          className="palette-input"
+          className="palette-input fade-in-quick"
           placeholder="Category name"
           value={newName}
           onChange={(e) => setNewName(e.target.value)}
@@ -165,7 +191,11 @@ export default function PaletteCategoryRail({
           style={{ marginTop: 6, flex: '0 0 auto' }}
         />
       ) : (
-        <button className="btn small" style={{ width: '100%', marginTop: 6, justifyContent: 'center' }} onClick={() => setCreating(true)}>
+        <button
+          className="btn small fade-in-quick"
+          style={{ width: '100%', marginTop: 6, justifyContent: 'center' }}
+          onClick={() => setCreating(true)}
+        >
           + New category
         </button>
       )}
@@ -174,6 +204,7 @@ export default function PaletteCategoryRail({
         <>
           <div style={{ flex: 1, minHeight: 12 }} />
           <div
+            className={rowClass(selection === hiddenSentinel)}
             onClick={() => onSelect(hiddenSentinel)}
             style={{ ...rowStyle(selection === hiddenSentinel), borderTop: '1px solid var(--color-border)', borderRadius: 0, paddingTop: 12, marginTop: 6 }}
           >
@@ -185,6 +216,7 @@ export default function PaletteCategoryRail({
           </div>
         </>
       )}
+      {rail.indicator}
     </div>
   )
 }

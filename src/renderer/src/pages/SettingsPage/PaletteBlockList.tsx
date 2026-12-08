@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { DndContext, closestCenter, type DragEndEvent } from '@dnd-kit/core'
 import { SortableContext, arrayMove, verticalListSortingStrategy, useSortable } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
@@ -9,6 +9,7 @@ import { DEFAULT_SWATCH } from '@shared/constants/swatches'
 import SwatchPicker from '@renderer/components/SwatchPicker'
 import TextColorPicker from '@renderer/components/TextColorPicker'
 import PaletteBlockChip from './PaletteBlockChip'
+import { fadeOutOnRemove, listMotion } from '@renderer/utils/motion'
 
 interface Props {
   category: string
@@ -35,6 +36,10 @@ function MoveToMenu({
 }): JSX.Element {
   const [open, setOpen] = useState(false)
   const ref = useRef<HTMLDivElement>(null)
+  // Drops in when it opens (.picker-menu-drop) and fades out when it closes.
+  const menuMount = useCallback((el: HTMLDivElement | null) => {
+    if (el) return () => fadeOutOnRemove(el, 'picker-menu-leaving')
+  }, [])
 
   useEffect(() => {
     if (!open) return
@@ -52,7 +57,8 @@ function MoveToMenu({
       </button>
       {open && (
         <div
-          className="picker-menu"
+          ref={menuMount}
+          className="picker-menu picker-menu-drop"
           style={{ position: 'absolute', top: '100%', right: 0, marginTop: 4, padding: 5, minWidth: 150, zIndex: 20 }}
         >
           {categories.map((c) => (
@@ -62,9 +68,8 @@ function MoveToMenu({
                 onPick(c)
                 setOpen(false)
               }}
-              style={{ fontSize: 12, padding: '6px 9px', borderRadius: 6, cursor: 'pointer' }}
-              onMouseEnter={(e) => (e.currentTarget.style.background = 'var(--color-surface-alt)')}
-              onMouseLeave={(e) => (e.currentTarget.style.background = 'transparent')}
+              className="picker-menu-row"
+              style={{ fontSize: 12 }}
             >
               {c}
             </div>
@@ -92,10 +97,10 @@ function BlockRow({
   return (
     <div
       ref={setNodeRef}
+      className={isDragging ? 'sortable-lifted' : undefined}
       style={{
         transform: CSS.Transform.toString(transform),
         transition,
-        opacity: isDragging ? 0.4 : 1,
         display: 'flex',
         alignItems: 'center',
         gap: 10,
@@ -202,11 +207,14 @@ export default function PaletteBlockList({
   }
 
   return (
-    <div style={{ flex: 1, minWidth: 0, padding: '4px 4px 4px 18px' }}>
+    // Keyed by category so switching categories remounts the pane: it fades in fresh, and the block
+    // list's add/remove motion never mistakes the swap for blocks being removed.
+    <div key={category} className="palette-pane-in" style={{ flex: 1, minWidth: 0, padding: '4px 4px 4px 18px' }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 4 }}>
         {renaming ? (
           <input
             autoFocus
+            className="fade-in-quick"
             value={renameValue}
             onChange={(e) => setRenameValue(e.target.value)}
             onBlur={commitRename}
@@ -228,7 +236,7 @@ export default function PaletteBlockList({
             }}
           />
         ) : (
-          <h3 className="truncate" style={{ margin: 0, fontSize: 16 }} title={category || 'New category'}>
+          <h3 className="truncate fade-in-quick" style={{ margin: 0, fontSize: 16 }} title={category || 'New category'}>
             {category || 'New category'}
           </h3>
         )}
@@ -248,7 +256,7 @@ export default function PaletteBlockList({
         {!transient && !renaming && (
           <>
             <button
-              className="btn small"
+              className="btn small fade-in-quick"
               onClick={() => {
                 setRenameValue(category)
                 setRenaming(true)
@@ -256,7 +264,7 @@ export default function PaletteBlockList({
             >
               Rename
             </button>
-            <button className="btn small danger" onClick={onDelete}>
+            <button className="btn small danger fade-in-quick" onClick={onDelete}>
               Delete category
             </button>
           </>
@@ -270,16 +278,18 @@ export default function PaletteBlockList({
 
       <DndContext sensors={sensors} collisionDetection={closestCenter} onDragOver={onDragOverTick} onDragEnd={handleDragEnd}>
         <SortableContext items={items.map((i) => i.id)} strategy={verticalListSortingStrategy}>
-          {items.map((item) => (
-            <BlockRow
-              key={item.id}
-              item={item}
-              otherCategories={otherCategories}
-              onUpdate={onUpdate}
-              onRemove={onRemove}
-              onMoveTo={onMoveTo}
-            />
-          ))}
+          <div ref={listMotion}>
+            {items.map((item) => (
+              <BlockRow
+                key={item.id}
+                item={item}
+                otherCategories={otherCategories}
+                onUpdate={onUpdate}
+                onRemove={onRemove}
+                onMoveTo={onMoveTo}
+              />
+            ))}
+          </div>
         </SortableContext>
       </DndContext>
 

@@ -7,6 +7,7 @@ import PaletteBlockList from './PaletteBlockList'
 import PaletteBlockChip from './PaletteBlockChip'
 import { useModalDialog } from '@renderer/hooks/useModalDialog'
 import { useEscapeToClose } from '@renderer/hooks/useEscapeToClose'
+import { listMotion } from '@renderer/utils/motion'
 
 /** Sentinel "category" id for the Hidden built-ins view (real category names can't collide — a
  *  category is a user-facing label, and this is namespaced). */
@@ -179,43 +180,45 @@ export default function PaletteEditor(): JSX.Element {
         />
 
         {selection === HIDDEN ? (
-          <div style={{ flex: 1, minWidth: 0, padding: '4px 4px 4px 18px' }}>
+          <div className="palette-pane-in" style={{ flex: 1, minWidth: 0, padding: '4px 4px 4px 18px' }}>
             <h3 style={{ margin: '0 0 4px', fontSize: 16 }}>Hidden built-ins</h3>
             <p className="card-sub" style={{ marginTop: 0, marginBottom: 14 }}>
               Built-in blocks can't be deleted permanently — they're hidden here. Restore one to bring it back to its
               category.
             </p>
-            {hiddenItems.map((item) => (
-              <div
-                key={item.id}
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: 12,
-                  padding: '8px 10px',
-                  border: '1px solid var(--color-border)',
-                  borderRadius: 9,
-                  marginBottom: 8,
-                  background: 'var(--color-surface)'
-                }}
-              >
-                <PaletteBlockChip
-                  label={item.label}
-                  shape={item.shape}
-                  color={item.color}
-                  defaultWidth={item.defaultWidth}
-                  defaultHeight={item.defaultHeight}
-                  labelColor={item.labelColor}
-                />
-                <div style={{ flex: 1, minWidth: 0 }}>
-                  <div style={{ fontSize: 13, fontWeight: 600 }}>{item.label}</div>
-                  <div style={{ fontSize: 11, color: 'var(--color-text-dim)' }}>{item.category}</div>
+            <div ref={listMotion}>
+              {hiddenItems.map((item) => (
+                <div
+                  key={item.id}
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 12,
+                    padding: '8px 10px',
+                    border: '1px solid var(--color-border)',
+                    borderRadius: 9,
+                    marginBottom: 8,
+                    background: 'var(--color-surface)'
+                  }}
+                >
+                  <PaletteBlockChip
+                    label={item.label}
+                    shape={item.shape}
+                    color={item.color}
+                    defaultWidth={item.defaultWidth}
+                    defaultHeight={item.defaultHeight}
+                    labelColor={item.labelColor}
+                  />
+                  <div style={{ flex: 1, minWidth: 0 }}>
+                    <div style={{ fontSize: 13, fontWeight: 600 }}>{item.label}</div>
+                    <div style={{ fontSize: 11, color: 'var(--color-text-dim)' }}>{item.category}</div>
+                  </div>
+                  <button className="btn small" onClick={() => update(item.id, { isHidden: false })}>
+                    Restore
+                  </button>
                 </div>
-                <button className="btn small" onClick={() => update(item.id, { isHidden: false })}>
-                  Restore
-                </button>
-              </div>
-            ))}
+              ))}
+            </div>
           </div>
         ) : selection ? (
           <PaletteBlockList
