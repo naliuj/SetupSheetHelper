@@ -24,6 +24,8 @@ import { isHexColor, readableTextColor } from '@shared/constants/swatches'
 import { layoutPixelsToPoints } from '@shared/constants/roomLayout'
 import { PATCHBAY_RENDER_SCALE } from '@shared/types/patchbay'
 import { pngSize } from './pngSize'
+import type { Token, Tokens } from 'marked'
+import { hasFormatting, inlineRuns, lexBlocks, plainText, runsOf, type Run } from '@shared/utils/markdown'
 
 /** OOXML measures a drawing's extent in EMU, and exceljs's `ext` is in the 96-dpi "pixel" it
  *  multiplies by 9525 to get there. An app convention it is not — which is why it lives here
@@ -101,6 +103,183 @@ function hexToArgb(hex: string): string {
 
 const sheetNames = (workbook: ExcelJS.Workbook): string[] => workbook.worksheets.map((ws) => ws.name)
 
+type CellFont = Partial<ExcelJS.Font>
+
+/** Plain text when nothing is styled, rich text otherwise; `font` applies to every run. */
+function cellValue(runs: Run[], font: CellFont = {}): ExcelJS.CellValue {
+  if (!runs.some(isStyled) && Object.keys(font).length === 0) return plainText(runs)
+  return { richText: runs.map((r) => ({ text: r.text, font: { ...RICH_TEXT_BASE, ...font, ...runFont(r) } })) }
+}
+
+const HEADING_FONT_SIZES = [14, 12, 11]
+const THIN = { style: 'thin' as const }
+
+/** Excel caps a row at 409pt, so a notes cell starts a new one before it gets that tall. */
+const MAX_CELL_HEIGHT = 400
+const QUOTE_FONT: CellFont = { italic: true, color: { argb: 'FF6B6B6B' } }
+/** Lighter than the gray that marks a changed cell (FFD9D9D9), so the two don't blur together. */
+const BAND_FILL = 'FFE7E7E7'
+const BAND_NOTE_FONT: CellFont = { size: 11, color: { argb: 'FF595959' } }
+const LINK_FONT: CellFont = { underline: true, color: { argb: 'FF0563C1' } }
+
+/** Rough row height (pt) for wrapped text in a cell `width` Excel units wide. Excel and Numbers
+ *  don't size merged rows to fit, so the export sets every notes row's height itself.
+ *  shortcut: character count, not font metrics, so a line may wrap a little early or late. */
+function textHeight(lines: Array<{ text: string; size: number }>, width: number): number {
+  return lines.reduce((h, l) => {
+    // Wraps at words, so a line holds a little less than the column's width in characters.
+    // Wraps at words, so a line holds a little less than the column's width in characters.
+    const perLine = Math.max(1, Math.floor((width * 1.0 * 11) / l.size))
+    return h + Math.max(1, Math.ceil(l.text.length / perLine)) * l.size * 1.35
+  }, 4)
+}
+
+/** Session notes under a data sheet's rows: a "Session notes" label, then the text in merged,
+ *  wrapped cells across the sheet's width (a new cell whenever one would pass Excel's row height
+ *  limit), and each notes table as real bordered cells in the sheet's own columns. */
+function addSessionNotes(sheet: ExcelJS.Worksheet, notes: string, columnCount: number): void {
+  const widthOf = (c: number): number => sheet.getColumn(c).width ?? 9
+  let totalWidth = 0
+  for (let c = 1; c <= columnCount; c++) totalWidth += widthOf(c)
+
+  let r = sheet.rowCount + 2 // one blank row after the data
+  const merged = (row: number): void => {
+    if (columnCount > 1) sheet.mergeCells(row, 1, row, columnCount)
+  }
+  sheet.getCell(r, 1).value = 'Session notes'
+  sheet.getCell(r, 1).font = { ...RICH_TEXT_BASE, bold: true, size: 12 }
+  merged(r++)
+
+  // The text cell being filled: its runs, and its lines for the height estimate.
+  let runs: ExcelJS.RichText[] = []
+  let lines: Array<{ text: string; size: number }> = []
+  let href: string | undefined
+  const flush = (): void => {
+    if (runs.length === 0) return
+    const cell = sheet.getCell(r, 1)
+    // exceljs writes rich text inside a hyperlink cell; its type only allows a string.
+    cell.value = href ? { text: { richText: runs } as never, hyperlink: href } : { richText: runs }
+    cell.alignment = { wrapText: true, vertical: 'top' }
+    merged(r)
+    sheet.getRow(r).height = Math.min(409, textHeight(lines, totalWidth))
+    r++
+    runs = []
+    lines = []
+    href = undefined
+  }
+  /** One block (a paragraph, a list item…): its runs on a line of their own, after a blank line
+   *  between blocks. Line breaks inside it keep `prefix`'s indent. */
+  const addBlock = (rawRuns: Run[], font: CellFont, prefix = '', gapBefore = true): void => {
+    const size = font.size ?? 11
+    const indent = ' '.repeat(prefix.length)
+    const blockRuns = rawRuns.map((run) => ({ ...run, text: run.text.replace(/\n/g, `\n${indent}`) }))
+    const text = prefix + plainText(blockRuns)
+    const blockLines = text.split('\n').map((t) => ({ text: t, size }))
+    // A whole cell is one link, so a block with a link gets a cell of its own, linked to it.
+    // shortcut: only a block's first link is clickable; the others still show their address.
+    const link = blockRuns.find((run) => run.href)?.href
+    if (link || href || (runs.length > 0 && textHeight([...lines, { text: '', size: 11 }, ...blockLines], totalWidth) > MAX_CELL_HEIGHT)) flush()
+    href = link
+    const lead = runs.length === 0 ? '' : gapBefore ? '\n\n' : '\n'
+    if (lead === '\n\n') lines.push({ text: '', size: 11 })
+    const all: Run[] = [{ text: lead + prefix }, ...blockRuns]
+    for (const run of all) {
+      if (run.text) {
+        runs.push({ text: run.text, font: { ...RICH_TEXT_BASE, ...font, ...runFont(run), ...(run.href ? LINK_FONT : {}) } })
+      }
+    }
+    lines.push(...blockLines)
+  }
+  const inlineOf = (t: Token): Run[] => runsOf((t as Tokens.Text).tokens ?? [t])
+
+  const list = (l: Tokens.List, depth: number, font: CellFont, first: boolean): void => {
+    let n = typeof l.start === 'number' ? l.start : 1
+    for (const item of l.items) {
+      const itemRuns: Run[] = []
+      item.tokens
+        .filter((t) => t.type !== 'list' && t.type !== 'checkbox')
+        .forEach((t, i) => {
+          if (i > 0) itemRuns.push({ text: '\n' })
+          itemRuns.push(...inlineOf(t))
+        })
+      const mark = item.task ? (item.checked ? '\u2611 ' : '\u2610 ') : l.ordered ? `${n}. ` : '\u2022 '
+      n++
+      addBlock(itemRuns, font, '    '.repeat(depth) + mark, first)
+      first = false
+      for (const nested of item.tokens.filter((t): t is Tokens.List => t.type === 'list')) {
+        list(nested, depth + 1, font, false)
+      }
+    }
+  }
+
+  const table = (t: Tokens.Table): void => {
+    flush()
+    const row = (cells: Tokens.TableCell[], header: boolean): void => {
+      const cellLines = cells.map((cell, c) => textHeight([{ text: plainText(runsOf(cell.tokens)), size: 11 }], widthOf(c + 1)))
+      cells.forEach((cell, c) => {
+        const target = sheet.getCell(r, c + 1)
+        target.value = cellValue(runsOf(cell.tokens), header ? { bold: true } : {})
+        target.alignment = { wrapText: true, vertical: 'top' }
+        target.border = { top: THIN, left: THIN, bottom: THIN, right: THIN }
+        if (header) target.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFEDEDED' } }
+      })
+      sheet.getRow(r).height = Math.min(409, Math.max(15, ...cellLines))
+      r++
+    }
+    row(t.header, true)
+    for (const cells of t.rows) row(cells, false)
+    r++ // a blank row after the table
+  }
+
+  const blocks = (tokens: Token[], depth: number, font: CellFont): void => {
+    for (const t of tokens) {
+      const indent = '    '.repeat(depth)
+      switch (t.type) {
+        case 'space':
+        case 'hr':
+          break
+        case 'heading': {
+          const h = t as Tokens.Heading
+          addBlock(runsOf(h.tokens), { ...font, bold: true, size: HEADING_FONT_SIZES[Math.min(h.depth, 3) - 1] }, indent)
+          break
+        }
+        case 'paragraph':
+          addBlock(runsOf((t as Tokens.Paragraph).tokens), font, indent)
+          break
+        case 'list':
+          list(t as Tokens.List, depth, font, true)
+          break
+        case 'blockquote':
+          blocks((t as Tokens.Blockquote).tokens, depth + 1, { ...font, ...QUOTE_FONT })
+          break
+        case 'table':
+          table(t as Tokens.Table)
+          break
+        case 'code':
+          addBlock([{ text: (t as Tokens.Code).text }], font, indent)
+          break
+        default:
+          addBlock([{ text: t.raw.trim() }], font, indent)
+      }
+    }
+  }
+  blocks(lexBlocks(notes), 0, {})
+  flush()
+}
+
+/** A rich-text run without a font name falls back to a serif in some apps (LibreOffice), so runs
+ *  name the workbook's default font. */
+const RICH_TEXT_BASE: CellFont = { name: 'Calibri', size: 11 }
+
+const isStyled = (r: Run): boolean => !!(r.bold || r.italic || r.strike || r.underline)
+
+const runFont = (r: Run): Partial<ExcelJS.Font> => ({
+  ...(r.bold ? { bold: true } : {}),
+  ...(r.italic ? { italic: true } : {}),
+  ...(r.strike ? { strike: true } : {}),
+  ...(r.underline ? { underline: true } : {})
+})
+
 export async function exportSetupSpreadsheet(input: ExportSetupSpreadsheetInput): Promise<ExportSetupSpreadsheetResult> {
   const setup = getSetupWithItems(input.setupId)
   if (!setup) return { canceled: true }
@@ -144,6 +323,7 @@ export async function exportSetupSpreadsheet(input: ExportSetupSpreadsheetInput)
   const bandOf = bandIndexes(setup.items)
   const marks = input.markBandChanges && hasBands(setup.items) ? bandChangeMarks(setup.items) : null
   const columnKeys = new Set(columns.map((c) => c.key))
+  const totalWidth = columns.reduce((sum, c) => sum + c.width, 0)
 
   /** A merged row across the whole width, as the band heading and notes use. */
   const addWideRow = (sheet: ExcelJS.Worksheet, text: string, font: Partial<ExcelJS.Font>): void => {
@@ -167,13 +347,26 @@ export async function exportSetupSpreadsheet(input: ExportSetupSpreadsheetInput)
     return sheet
   }
 
-  /** A divider becomes a bold band heading across the whole width, its notes in a row under it. */
+  /** A divider becomes one shaded bar across the whole width, as in the PDF: a heavier line on
+   *  top, the band's title in bold and its notes in gray under it, in the same cell. */
   const addBandRows = (sheet: ExcelJS.Worksheet, divider: SetupItem): void => {
-    const lines: Array<[string, Partial<ExcelJS.Font>]> = [
-      [bandTitle(divider, bandOf[setup.items.indexOf(divider)]), { bold: true }]
-    ]
-    if (divider.notes?.trim()) lines.push([divider.notes.trim(), { italic: true }])
-    for (const [text, font] of lines) addWideRow(sheet, text, font)
+    const title = bandTitle(divider, bandOf[setup.items.indexOf(divider)])
+    const note = divider.notes?.trim()
+    const titleFont: CellFont = { ...RICH_TEXT_BASE, bold: true, size: 13 }
+    const row = sheet.addRow([title])
+    const cell = row.getCell(1)
+    if (note) {
+      cell.value = { richText: [{ text: title, font: titleFont }, { text: `\n${note}`, font: { ...RICH_TEXT_BASE, ...BAND_NOTE_FONT } }] }
+    }
+    cell.font = titleFont
+    cell.alignment = { wrapText: true, vertical: 'top' }
+    for (let c = 1; c <= columns.length; c++) {
+      row.getCell(c).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: BAND_FILL } }
+      row.getCell(c).border = { top: { style: 'medium' } }
+    }
+    if (columns.length > 1) sheet.mergeCells(row.number, 1, row.number, columns.length)
+    const noteLines = (note ?? '').split('\n').filter(() => !!note).map((text) => ({ text, size: 11 }))
+    row.height = Math.min(409, textHeight([{ text: title, size: 13 }, ...noteLines], totalWidth))
   }
 
   const addItemRow = (worksheet: ExcelJS.Worksheet, item: SetupItem): void => {
@@ -196,7 +389,9 @@ export async function exportSetupSpreadsheet(input: ExportSetupSpreadsheetInput)
     if (shownColumns.has('tieLine')) values.tieLine = item.tieLine ?? ''
     if (shownColumns.has('cueBox')) values.cueBox = item.cueBox ?? ''
     if (shownColumns.has('polarity')) values.polarity = item.polarityFlip ? 'Yes' : ''
-    if (shownColumns.has('notes')) values.notes = item.notes ?? ''
+    // Notes are markdown: the cell gets the plain text, and rich text below when it's formatted.
+    const noteRuns = shownColumns.has('notes') ? inlineRuns(item.notes ?? '') : []
+    if (shownColumns.has('notes')) values.notes = plainText(noteRuns)
 
     if (marks?.newRows.has(item.id)) values.sourceName = `+ ${values.sourceName}`
     const marked = [...(marks?.cells.get(item.id) ?? [])].filter((key) => columnKeys.has(key))
@@ -227,8 +422,15 @@ export async function exportSetupSpreadsheet(input: ExportSetupSpreadsheetInput)
       cell.font = { bold: true }
       cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFD9D9D9' } }
     }
+    // Last, so each run keeps the row's text color: a run's font replaces the cell's.
+    if (hasFormatting(item.notes ?? '', noteRuns) && noteRuns.some(isStyled)) {
+      const cell = row.getCell('notes')
+      const base = cell.font ?? {}
+      cell.value = { richText: noteRuns.map((r) => ({ text: r.text, font: { ...RICH_TEXT_BASE, ...base, ...runFont(r) } })) }
+    }
   }
 
+  const dataSheets: ExcelJS.Worksheet[] = []
   if (input.bandLayout === 'pagePerBand' && hasBands(setup.items)) {
     // One sheet per band, each opening with its own band heading under the column headers. Rows
     // above the first divider (if any) keep the setup's name.
@@ -236,11 +438,14 @@ export async function exportSetupSpreadsheet(input: ExportSetupSpreadsheetInput)
       const from = range.divider ? range.start - 1 : range.start
       // The name only: a start time's colon is not allowed in a sheet name.
       const name = range.divider ? bandTitle({ ...range.divider, startTime: null }, range.index) : setup.name
-      addDataSheet(name, setup.items.slice(from, range.end))
+      dataSheets.push(addDataSheet(name, setup.items.slice(from, range.end)))
     }
   } else {
-    addDataSheet(setup.name, setup.items)
+    dataSheets.push(addDataSheet(setup.name, setup.items))
   }
+
+  // Under the first sheet's rows, so the frozen column headers stay on row 1.
+  if (setup.sessionNotes?.trim()) addSessionNotes(dataSheets[0], setup.sessionNotes, columns.length)
 
   // Second sheet, after the data: a workbook opens on sheet 1, and the sheet is the document —
   // the PDF appends its layout page for the same reason. Guarded rather than trusted, so a

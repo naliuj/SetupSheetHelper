@@ -1,4 +1,5 @@
 import type { PDFFont } from 'pdf-lib'
+import type { Run } from '@shared/utils/markdown'
 import { bandIndexes } from '@shared/utils/bands'
 import { tieLineKey } from '@shared/utils/tieLine'
 
@@ -153,6 +154,113 @@ export function wrapText(text: string, font: PDFFont, size: number, maxWidth: nu
   }
   return lines.length > 0 ? lines : ['']
 }
+
+export type FontFor = (run: Run) => PDFFont
+
+const sameStyle = (a: Run, b: Run): boolean =>
+  !!a.bold === !!b.bold && !!a.italic === !!b.italic && !!a.strike === !!b.strike && !!a.underline === !!b.underline
+
+function mergeRuns(line: Run[]): Run[] {
+  const out: Run[] = []
+  for (const r of line) {
+    const last = out[out.length - 1]
+    if (last && sameStyle(last, r)) last.text += r.text
+    else out.push({ ...r })
+  }
+  return out
+}
+
+export const runsWidth = (line: Run[], fontFor: FontFor, size: number): number =>
+  line.reduce((w, r) => w + fontFor(r).widthOfTextAtSize(r.text, size), 0)
+
+/** wrapText for styled runs: same greedy wrap, but a word may span runs (`**Ki**ck`) and each
+ *  piece is measured in its own font. A space keeps the style of the run it was typed in, so an
+ *  underline runs on under it. Runs must already be WinAnsi-safe. */
+export function wrapRuns(runs: Run[], fontFor: FontFor, size: number, maxWidth: number): Run[][] {
+  const paragraphs: Run[][] = [[]]
+  for (const r of runs) {
+    r.text.split('\n').forEach((part, i) => {
+      if (i > 0) paragraphs.push([])
+      if (part) paragraphs[paragraphs.length - 1].push({ ...r, text: part })
+    })
+  }
+  const lines: Run[][] = []
+  for (const para of paragraphs) {
+    const words: { space: Run | null; segs: Run[] }[] = []
+    let current: Run[] | null = null
+    let space: Run | null = null
+    for (const r of para) {
+      for (const piece of r.text.split(/(\s+)/)) {
+        if (!piece) continue
+        if (/^\s+$/.test(piece)) {
+          current = null
+          space = { ...r, text: ' ' }
+          continue
+        }
+        if (!current) {
+          current = []
+          words.push({ space: words.length > 0 ? space : null, segs: current })
+        }
+        current.push({ ...r, text: piece })
+      }
+    }
+    if (words.length === 0) {
+      lines.push([])
+      continue
+    }
+    let line: Run[] = []
+    let lineWidth = 0
+    for (const word of words) {
+      const w = runsWidth(word.segs, fontFor, size)
+      const sw = line.length > 0 && word.space ? runsWidth([word.space], fontFor, size) : 0
+      if (line.length > 0 && lineWidth + sw + w <= maxWidth) {
+        if (word.space) line.push(word.space)
+        line.push(...word.segs)
+        lineWidth += sw + w
+        continue
+      }
+      if (line.length > 0) lines.push(line)
+      if (w <= maxWidth) {
+        line = [...word.segs]
+        lineWidth = w
+        continue
+      }
+      // Wider than the column on its own: hard-break it character by character.
+      line = []
+      lineWidth = 0
+      for (const seg of word.segs) {
+        for (const ch of seg.text) {
+          const piece = { ...seg, text: ch }
+          const cw = runsWidth([piece], fontFor, size)
+          if (line.length > 0 && lineWidth + cw > maxWidth) {
+            lines.push(line)
+            line = []
+            lineWidth = 0
+          }
+          line.push(piece)
+          lineWidth += cw
+        }
+      }
+    }
+    if (line.length > 0) lines.push(line)
+  }
+  return lines.length > 0 ? lines.map(mergeRuns) : [[]]
+}
+
+/** withEllipsis for runs: trims from the end until the line plus "…" fits. */
+export function ellipsizeRuns(line: Run[], fontFor: FontFor, size: number, maxWidth: number): Run[] {
+  const out = line.map((r) => ({ ...r }))
+  const tail = (): Run => out[out.length - 1] ?? { text: '' }
+  const withDots = (): Run[] => [...out.slice(0, -1), { ...tail(), text: tail().text.trimEnd() + '\u2026' }]
+  while (out.length > 0 && runsWidth(withDots(), fontFor, size) > maxWidth) {
+    const last = tail()
+    last.text = last.text.slice(0, -1)
+    if (!last.text.trimEnd()) out.pop()
+  }
+  return out.length > 0 ? withDots() : [{ text: '\u2026' }]
+}
+
+export const runsText = (line: Run[]): string => line.map((r) => r.text).join('')
 
 /** Scale/allot the visible columns to exactly fill `usableWidth`. Over-wide tables shrink
  *  proportionally (respecting each column's floor); narrow tables hand the slack to text columns. */

@@ -24,6 +24,7 @@ import SetupExportPage from './SetupExportPage'
 import SetupImportPage from './SetupImportPage'
 import FeedbackForm from './FeedbackForm'
 import AccessibilityEditor from './AccessibilityEditor'
+import NoteTemplatesEditor from './NoteTemplatesEditor'
 import ManagePresetsModal from '../PresetManager/ManagePresetsModal'
 
 type Subview =
@@ -36,6 +37,7 @@ type Subview =
 type Tab =
   | 'general'
   | 'columns'
+  | 'noteTemplates'
   | 'personalGear'
   | 'facultyReserve'
   | 'backup'
@@ -48,6 +50,7 @@ type Tab =
 const TAB_IDS: Tab[] = [
   'general',
   'columns',
+  'noteTemplates',
   'personalGear',
   'facultyReserve',
   'backup',
@@ -94,6 +97,7 @@ export default function SettingsPage(): JSX.Element {
   const TABS: { id: Tab; label: string }[] = [
     { id: 'general', label: 'General' },
     { id: 'columns', label: 'Columns' },
+    { id: 'noteTemplates', label: 'Note Templates' },
     { id: 'theme', label: 'Theme' },
     { id: 'accessibility', label: 'Accessibility' },
     { id: 'pdfLayout', label: 'PDF Layout' },
@@ -435,6 +439,12 @@ export default function SettingsPage(): JSX.Element {
       {activeTab === 'pdfLayout' && (
         <div className="panel">
           <PdfLayoutEditor />
+        </div>
+      )}
+
+      {activeTab === 'noteTemplates' && (
+        <div className="panel">
+          <NoteTemplatesEditor />
         </div>
       )}
 

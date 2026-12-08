@@ -209,13 +209,19 @@ console.log('\nSpreadsheet')
   const ws = (await workbook(twoBands, 'continuous')).worksheets
   check('continuous writes one sheet', ws.map((s) => s.name), ['Band night'])
   const sheet = ws[0]
-  check('the band heading follows the header row', sheet.getCell('A2').value, 'Opener · 7:00 pm')
-  check('in bold', sheet.getCell('A2').font?.bold, true)
+  const heading = sheet.getCell('A2').value.richText
+  check('the band heading follows the header row, its notes in the same cell', heading.map((t) => t.text), [
+    'Opener · 7:00 pm',
+    '\nDrums from the house kit'
+  ])
+  check('the title in large bold, the notes in gray', [heading[0].font.bold, heading[0].font.size, heading[1].font.color?.argb], [true, 13, 'FF595959'])
+  check('on a gray bar with a heavier top line', [sheet.getCell('A2').fill?.fgColor?.argb, sheet.getCell('J2').fill?.fgColor?.argb, sheet.getCell('J2').border?.top?.style], ['FFE7E7E7', 'FFE7E7E7', 'medium'])
+  check('tall enough for both lines', sheet.getRow(2).height > 30, true)
   check('merged across the columns', sheet.getCell('J2').isMerged, true)
   check('only as far as the last column', sheet.getCell('K2').isMerged, false)
-  check('the band notes sit under it', sheet.getCell('A3').value, 'Drums from the house kit')
-  check('then the band rows', sheet.getCell('A4').value, 'Kick')
-  check('the second band heading', sheet.getCell('A7').value, 'Opener · 8:15 pm')
+  check('then the band rows', sheet.getCell('A3').value, 'Kick')
+  check('the second band heading', sheet.getCell('A6').value, 'Opener · 8:15 pm')
+  check('without notes, a plain bold title', sheet.getCell('A6').font?.bold, true)
 }
 {
   const ws = (await workbook(twoBands, 'pagePerBand')).worksheets

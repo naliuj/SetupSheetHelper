@@ -26,6 +26,8 @@ import SuggestInput, { type Suggestion } from '@renderer/components/SuggestInput
 import CustomGearModal from '@renderer/components/CustomGearModal'
 import { applyMicPoolNotesTag } from '@renderer/state/micPoolNotesTag'
 import { useBufferedField } from './useBufferedField'
+import { NoteRuns, handleNoteFormatKey } from './noteFormatting'
+import { hasFormatting, inlineRuns } from '@shared/utils/markdown'
 import { changedOutboardSlots, describeRowChange, FIELD_COLUMN, shown, type RowChange } from '@shared/utils/bands'
 import { catalogGearNames, outboardSlotName } from './ChangeoverPanel'
 
@@ -476,6 +478,8 @@ function SetupSheetRow({
   // silently vanish on the next re-render.
   const cueBox = useBufferedField(item.cueBox ?? '', (v) => onChange({ cueBox: v.trim() || null }))
   const notes = useBufferedField(item.notes ?? '', (v) => onChange({ notes: v }))
+  const notesRuns = useMemo(() => inlineRuns(notes.value), [notes.value])
+  const notesFormatted = hasFormatting(notes.value, notesRuns)
 
   /** Accessible name for a cell control. The cells carry no label of their own: four of them
    *  (channel, tie line, cue box, notes) have no placeholder either, so a screen reader announced
@@ -739,13 +743,22 @@ function SetupSheetRow({
       case 'notes':
         return (
           <td key={key}>
-            <input
-              aria-label={cellLabel('notes')}
-              value={notes.value}
-              onChange={(e) => notes.onChange(e.target.value)}
-              onBlur={notes.onBlur}
-              onClick={(e) => e.stopPropagation()}
-            />
+            {/* The input stays the real control; formatted notes draw over it until it's focused. */}
+            <span className={`note-cell${notesFormatted ? ' formatted' : ''}`}>
+              <input
+                aria-label={cellLabel('notes')}
+                value={notes.value}
+                onChange={(e) => notes.onChange(e.target.value)}
+                onBlur={notes.onBlur}
+                onKeyDown={handleNoteFormatKey}
+                onClick={(e) => e.stopPropagation()}
+              />
+              {notesFormatted && (
+                <span className="note-display" aria-hidden="true">
+                  <NoteRuns runs={notesRuns} />
+                </span>
+              )}
+            </span>
           </td>
         )
     }

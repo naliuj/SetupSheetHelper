@@ -6,7 +6,7 @@ const TAG_LABELS: Record<'building' | 'faculty_reserve' | 'personal', string> = 
   personal: 'Personal Gear Locker'
 }
 
-const TAG_PATTERN = /\s*\[(Building Office|Faculty Reserve|Personal Gear Locker)\]$/
+export const TAG_PATTERN = /\s*\[(Building Office|Faculty Reserve|Personal Gear Locker)\]$/
 
 /**
  * Keeps a row's Notes tagged with where a borrowed mic/outboard item came from. Strips any

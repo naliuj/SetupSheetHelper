@@ -24,9 +24,10 @@ function isAppPage(url: string): boolean {
   }
 }
 
-function isHttps(url: string): boolean {
+function isWebUrl(url: string): boolean {
   try {
-    return new URL(url).protocol === 'https:'
+    const { protocol } = new URL(url)
+    return protocol === 'https:' || protocol === 'http:'
   } catch {
     return false
   }
@@ -50,9 +51,10 @@ export function initWindowGuards(): void {
       if (!isAppPage(url)) event.preventDefault()
     })
     win.webContents.setWindowOpenHandler((details) => {
-      // https only: openExternal hands the URL to the OS, which would happily run file:, custom
-      // app schemes or anything else a link or a compromised renderer asked for.
-      if (isHttps(details.url)) {
+      // Web links only (http and https, as typed in session notes): openExternal hands the URL to
+      // the OS, which would happily run file:, custom app schemes or anything else a link or a
+      // compromised renderer asked for.
+      if (isWebUrl(details.url)) {
         shell.openExternal(details.url).catch((err) => console.error('openExternal failed', err))
       }
       return { action: 'deny' }
