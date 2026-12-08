@@ -475,5 +475,15 @@ export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
       '\u2318L now steps through Table, Layout and Patchbay Mode in turn, instead of only switching between two of them. It skips Layout Mode when the room has no floor plan or the floor plan is in its own window.',
       'Gear dropdowns work fully from the keyboard: press \u2193 to open one, use the arrow keys to move through the list or your search results (including No Mic and Custom\u2026), and press Return to pick. Escape closes the dropdown and leaves you on it, and VoiceOver now reads each choice as you move.'
     ]
+  },
+  {
+    version: '1.25.0',
+    date: '2026-12-08',
+    highlights: [
+      'Notes can now be formatted. In a row’s Notes cell, ⌘B, ⌘I, ⌘U and ⌘⇧X make the selected text bold, italic, underlined or struck through. Session notes open in a larger editor with a toolbar for headings, lists, checklists, quotes, links and tables, markdown you paste in is formatted for you, and links open in your browser. PDF and spreadsheet exports print the formatting, and the spreadsheet puts session notes under the table instead of on their own sheet.',
+      'Save session notes you use often as templates. The notes editor’s Templates menu inserts one at the cursor or saves your notes as a new one, and Settings › Note Templates lets you add, rename, edit and delete them.',
+      'Settings now lists its sections in a sidebar, grouped under App, Setup Sheets, Gear, and Data & Help. Buttons, menus, dialogs, switches and the gear dropdowns also move with subtle animations. The new Motion setting in Settings › Accessibility follows your Mac’s Reduce Motion setting, or choose Reduced for fades only.',
+      'A studio without a room layout now opens Layout Mode with the same card as a studio without a patchbay, with Upload room layout… and Use a blank sheet. ⌘L only steps through modes that have something in them, and does nothing when a studio has neither. Fixes: band headings are shaded in the spreadsheet export as in the PDF, and scrolling to the end of a sheet with several bands no longer leaves a blank strip at the bottom or scrolls the toolbar away.'
+    ]
   }
 ]
