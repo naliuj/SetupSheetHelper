@@ -21,6 +21,7 @@ import BandDividerRow from './BandDividerRow'
 import BandChangeSummary from './BandChangeSummary'
 import ChangeoverPanel from './ChangeoverPanel'
 import { usePdfLayoutPrefsStore } from '@renderer/state/pdfLayoutPrefsStore'
+import { listMotion } from '@renderer/utils/motion'
 
 /** Quick Setup's free-text suggestions. Two things this has to get right, both of which used to
  *  produce what looked like duplicate entries:
@@ -500,7 +501,7 @@ export default function SetupSheetTable(): JSX.Element {
               </tr>
             </thead>
             <SortableContext items={sortableIds} strategy={verticalListSortingStrategy}>
-              <tbody>
+              <tbody ref={listMotion}>
                 {items.map((item, i) =>
                   !visible[i] ? null : isBandDivider(item) ? (
                     <BandDividerRow

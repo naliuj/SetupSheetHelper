@@ -1,6 +1,11 @@
 import { useEffect, useState } from 'react'
 import { useA11yPrefsStore } from '@renderer/state/a11yPrefsStore'
-import { CONTRAST_PREFERENCES, UI_SCALES, type ContrastPreference } from '@shared/constants/accessibility'
+import {
+  CONTRAST_PREFERENCES,
+  MOTION_PREFERENCES,
+  UI_SCALES,
+  type ContrastPreference
+} from '@shared/constants/accessibility'
 import { formatCombo } from '@shared/constants/keybindActions'
 
 /** Settings → Accessibility.
@@ -12,6 +17,8 @@ import { formatCombo } from '@shared/constants/keybindActions'
 export default function AccessibilityEditor(): JSX.Element {
   const contrast = useA11yPrefsStore((s) => s.contrast)
   const setContrast = useA11yPrefsStore((s) => s.setContrast)
+  const motion = useA11yPrefsStore((s) => s.motion)
+  const setMotion = useA11yPrefsStore((s) => s.setMotion)
   const uiScale = useA11yPrefsStore((s) => s.uiScale)
   const setUiScale = useA11yPrefsStore((s) => s.setUiScale)
   // null until main answers, so the checkbox doesn't flash the wrong state for a frame.
@@ -83,6 +90,31 @@ export default function AccessibilityEditor(): JSX.Element {
           Affects the lines around table cells, panels and controls — not text, which already meets
           the contrast standard in both themes. Most noticeable on a long setup sheet, where the
           cell grid is what tells the columns apart.
+        </p>
+      </div>
+
+      <div style={{ marginBottom: 20 }}>
+        <div id="motion-label" style={{ marginBottom: 6 }}>
+          Motion
+        </div>
+        <div className="inline-form" style={{ marginTop: 0 }} role="group" aria-labelledby="motion-label">
+          {MOTION_PREFERENCES.map((m) => (
+            <button
+              key={m.id}
+              className={motion === m.id ? 'btn primary' : 'btn'}
+              aria-pressed={motion === m.id}
+              onClick={() => setMotion(m.id)}
+            >
+              {m.label}
+            </button>
+          ))}
+        </div>
+        <p className="card-sub" style={{ marginTop: 4 }}>
+          {MOTION_PREFERENCES.find((m) => m.id === motion)?.description}
+        </p>
+        <p className="card-sub" style={{ marginTop: 4 }}>
+          Covers button presses, dialogs and toasts opening, switches, checkboxes, the editor&apos;s
+          view switcher and rows being added or removed.
         </p>
       </div>
 

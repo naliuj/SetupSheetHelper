@@ -37,6 +37,30 @@ export function parseContrastPreference(value: string | null | undefined): Contr
     : 'system'
 }
 
+/** Whether the interface animates: button presses, dialogs opening, toasts, rows sliding in and out.
+ *
+ *  Three-way for the same reason as ContrastPreference: macOS has its own "Reduce motion" switch in
+ *  System Settings → Accessibility → Display, and someone who turned that on expects apps to follow
+ *  it. 'reduce' doesn't switch motion off entirely: things still fade, they just stop moving. */
+export type MotionPreference = 'system' | 'reduce' | 'full'
+
+export const MOTION_PREFERENCES: { id: MotionPreference; label: string; description: string }[] = [
+  {
+    id: 'system',
+    label: 'Follow OS',
+    description: "Match the system's Reduce Motion setting, and switch with it."
+  },
+  { id: 'reduce', label: 'Reduced', description: 'Fades only. Nothing slides, grows or springs.' },
+  { id: 'full', label: 'Full', description: 'Always animate, whatever the system is set to.' }
+]
+
+const MOTION_PREFERENCE_IDS = MOTION_PREFERENCES.map((m) => m.id)
+
+/** Coerce a stored/unknown value to a valid preference; anything unrecognized follows the OS. */
+export function parseMotionPreference(value: string | null | undefined): MotionPreference {
+  return MOTION_PREFERENCE_IDS.includes(value as MotionPreference) ? (value as MotionPreference) : 'system'
+}
+
 /** UI scale, as a Chromium zoom factor applied to every window's webContents.
  *
  *  Zoom rather than a font-size token because the stylesheet has no `rem` anywhere and no base

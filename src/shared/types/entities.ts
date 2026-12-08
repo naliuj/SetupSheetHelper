@@ -193,6 +193,9 @@ export const APP_SETTINGS_KEYS = {
    *  Absent/garbage → 'system'. See parseContrastPreference; no backfill needed, since there is no
    *  older default to preserve. */
   contrastPreference: 'contrast_preference',
+  /** MotionPreference: 'system' | 'reduce' | 'full'. Absent/garbage → 'system'. See
+   *  parseMotionPreference. */
+  motionPreference: 'motion_preference',
   /** Number string — a Chromium zoom factor, one of UI_SCALES' steps (0.8 … 2).
    *  Absent/unparsable → '1'; anything off-step snaps to the nearest. See parseUiScale. */
   uiScale: 'ui_scale',

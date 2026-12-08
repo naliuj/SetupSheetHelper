@@ -5,6 +5,7 @@ import LayoutWindowApp from './LayoutWindowApp'
 import ErrorBoundary from './components/ErrorBoundary'
 import { useThemeStore } from './state/themeStore'
 import { useA11yPrefsStore } from './state/a11yPrefsStore'
+import { installButtonRipple } from './utils/motion'
 import './styles/global.css'
 
 // BEFORE createRoot, and synchronously — this is the whole reason window.api.theme.getSync exists.
@@ -22,6 +23,7 @@ useThemeStore.setState(bootstrapTheme)
 // uiScale rides along only to seed the Settings picker: main applies it to the webContents itself.
 const bootstrapA11y = window.api.accessibility.getSync()
 document.documentElement.dataset.contrast = bootstrapA11y.contrast
+document.documentElement.dataset.motion = bootstrapA11y.motion
 useA11yPrefsStore.setState(bootstrapA11y)
 
 // A file dragged from Finder onto anything that doesn't handle drops would otherwise be NAVIGATED
@@ -41,6 +43,8 @@ for (const type of ['dragover', 'drop'] as const) {
     e.preventDefault()
   })
 }
+
+installButtonRipple()
 
 // Both windows load the same bundle and index.html — main/layoutWindow.ts distinguishes the
 // standalone Layout Mode window with a `?window=layout` query param at loadFile/loadURL time (see

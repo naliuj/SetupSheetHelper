@@ -248,7 +248,7 @@ export default function LayoutWindowApp(): JSX.Element {
           </span>
         )}
         {!isSaving && isDirty && !saveError && <span className="card-sub no-shrink">Unsaved changes</span>}
-        {!isSaving && !isDirty && <span className="card-sub no-shrink">Saved</span>}
+        {!isSaving && !isDirty && <span className="card-sub no-shrink save-confirm">Saved</span>}
       </div>
       <div style={{ flex: 1, display: 'flex', minHeight: 0 }}>
         <InstrumentPalette />

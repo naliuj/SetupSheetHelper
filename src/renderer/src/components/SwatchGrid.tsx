@@ -90,6 +90,7 @@ function SwatchButton({
   return (
     <button
       type="button"
+      className="swatch-btn"
       title={name}
       aria-label={name}
       onClick={() => onSelect(hex)}

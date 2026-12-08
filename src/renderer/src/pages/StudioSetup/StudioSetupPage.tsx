@@ -20,6 +20,7 @@ import ImportSpreadsheetModal from './ImportSpreadsheetModal'
 import type { ExistingGear, PlannedItem } from '@shared/utils/spreadsheetGear'
 import LayoutFileUploader from '@renderer/components/LayoutFileUploader'
 import SuggestInput from '@renderer/components/SuggestInput'
+import { listMotion } from '@renderer/utils/motion'
 
 interface PendingItem {
   key: string
@@ -692,7 +693,7 @@ export default function StudioSetupPage(): JSX.Element {
                       <th scope="col"></th>
                     </tr>
                   </thead>
-                  <tbody>
+                  <tbody ref={listMotion}>
                     {pendingMics.map((item) => (
                       <tr
                         key={item.key}
@@ -760,7 +761,7 @@ export default function StudioSetupPage(): JSX.Element {
                       <th scope="col"></th>
                     </tr>
                   </thead>
-                  <tbody>
+                  <tbody ref={listMotion}>
                     {pendingOutboard.map((item) => (
                       <tr
                         key={item.key}
@@ -829,7 +830,7 @@ export default function StudioSetupPage(): JSX.Element {
                       <th scope="col"></th>
                     </tr>
                   </thead>
-                  <tbody>
+                  <tbody ref={listMotion}>
                     {pendingPreamps.map((item) => (
                       <tr
                         key={item.key}

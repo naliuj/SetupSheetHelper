@@ -93,6 +93,55 @@
   }
 }
 
+/* Motion. Durations and curves for every animation in the app (utils/motion.ts mirrors the ones it
+   needs), and below them the amounts that Settings → Accessibility → Motion switches off. Reduced
+   motion keeps fades and color changes and drops movement: presses stop shrinking, dialogs stop
+   growing, toasts stop rising, and anything that slides (a switch's knob, the view switcher's
+   fill, a checkbox's tick) gets its whole duration multiplied by --motion-move, i.e. by zero. Same
+   pattern as data-contrast: 'system' is resolved here, through the media query. */
+:root {
+  --motion-fast: 90ms;
+  --motion-base: 160ms;
+  --motion-slow: 240ms;
+  --motion-ripple: 380ms;
+  --ease-out: cubic-bezier(0.2, 0, 0, 1);
+  --ease-in: cubic-bezier(0.4, 0, 1, 1);
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --motion-move: 1;
+  --motion-press: 0.97;
+  --motion-press-small: 0.88;
+  --motion-lift: -2px;
+  --motion-pop: 0.96;
+  --motion-rise: 8px;
+  /* Reduced motion's stand-in for the press shrink: a tint over the button's fill. */
+  --motion-press-tint: 0%;
+  --motion-row-flash: gear-row-flash;
+}
+
+:root[data-motion='reduce'] {
+  --motion-move: 0;
+  --motion-press: 1;
+  --motion-press-small: 1;
+  --motion-lift: 0px;
+  --motion-pop: 1;
+  --motion-rise: 0px;
+  --motion-press-tint: 14%;
+  --motion-row-flash: gear-row-flash-steady;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root[data-motion='system'] {
+    --motion-move: 0;
+    --motion-press: 1;
+    --motion-press-small: 1;
+    --motion-lift: 0px;
+    --motion-pop: 1;
+    --motion-rise: 0px;
+    --motion-press-tint: 14%;
+    --motion-row-flash: gear-row-flash-steady;
+  }
+}
+
 * {
   box-sizing: border-box;
 }
@@ -148,7 +197,6 @@ textarea,
 .inline-form input,
 .inline-form select,
 .palette-input,
-.palette-select,
 .picker-trigger,
 .picker-menu-search,
 table.data-table td input:not([type='checkbox']),
@@ -200,6 +248,14 @@ input[type='checkbox'] {
   background: var(--color-surface);
   cursor: pointer;
   position: relative;
+  transition:
+    background-color var(--motion-fast) var(--ease-out),
+    border-color var(--motion-fast) var(--ease-out),
+    transform var(--motion-fast) var(--ease-out);
+}
+
+input[type='checkbox']:active:not(:disabled) {
+  transform: scale(var(--motion-press-small));
 }
 
 input[type='checkbox']:checked {
@@ -218,6 +274,26 @@ input[type='checkbox']:checked::after {
   border: solid var(--color-on-accent);
   border-width: 0 2px 2px 0;
   transform: rotate(45deg);
+}
+
+/* The tick draws itself: short stroke, then long. Only on the box being toggled (:focus — a click
+   focuses it), so a page full of checked boxes doesn't animate as it opens. The clip runs in the
+   tick's own unrotated box: the bottom border is the short stroke, the right border the long one. */
+input[type='checkbox']:checked:focus::after {
+  animation: checkbox-tick calc(var(--motion-move) * 160ms) var(--ease-out) calc(var(--motion-move) * 40ms)
+    backwards;
+}
+
+@keyframes checkbox-tick {
+  0% {
+    clip-path: inset(75% 100% 0 0);
+  }
+  40% {
+    clip-path: inset(75% 0 0 0);
+  }
+  100% {
+    clip-path: inset(0);
+  }
 }
 
 input[type='checkbox']:disabled {
@@ -439,10 +515,16 @@ input[type='checkbox']:disabled {
   color: var(--color-text);
   font-size: 13px;
   text-align: left;
+  /* The hover tint fades like the dropdown highlight: in quickly, out more slowly. The label's
+     color keeps pace with the sliding selection (see the .slide-group rules at the end). */
+  transition:
+    background-color 120ms var(--ease-out),
+    color 180ms var(--ease-out);
 }
 
 .settings-nav-item:hover {
   background: var(--color-surface-alt);
+  transition-duration: 60ms, 180ms;
 }
 
 .settings-nav-item.active {
@@ -483,10 +565,21 @@ input[type='checkbox']:disabled {
 
 .card.clickable {
   cursor: pointer;
+  transition:
+    transform var(--motion-base) var(--ease-out),
+    box-shadow var(--motion-base) var(--ease-out);
 }
 
 .card.clickable:hover {
   border-color: var(--color-accent);
+  transform: translateY(var(--motion-lift));
+  box-shadow: 0 4px 10px var(--color-shadow);
+}
+
+.card.clickable:active {
+  transform: none;
+  box-shadow: 0 1px 3px var(--color-shadow);
+  transition-duration: var(--motion-fast);
 }
 
 .card-title {
@@ -531,9 +624,14 @@ input[type='checkbox']:disabled {
   font-size: 13px;
 }
 
-.palette-select {
+/* The shape picker: wide enough for "Rectangle", and as tall as the text boxes beside it. */
+.palette-shape {
+  flex: none;
+  width: 116px;
+}
+
+.palette-shape .picker-trigger {
   padding: 5px 8px;
-  font-size: 13px;
 }
 
 .palette-color {
@@ -563,6 +661,22 @@ input[type='checkbox']:disabled {
   background: var(--color-surface-alt);
   color: var(--color-text);
   font-size: 13px;
+  transition: transform var(--motion-base) var(--ease-out);
+}
+
+/* Shrinks a touch while held, quick down and a little slower back. The tint is an inset shadow so
+   it lands on any button's own fill (primary, danger, a segment) without knowing what it is; it is
+   0% unless motion is reduced, where it replaces the shrink. */
+.btn:active {
+  transform: scale(var(--motion-press));
+  transition-duration: var(--motion-fast);
+  box-shadow: inset 0 0 0 100vmax color-mix(in srgb, var(--color-text) var(--motion-press-tint), transparent);
+}
+
+/* Zero specificity: the click ripple (utils/motion.ts) needs a positioned button to sit in, and any
+   button that is positioned some other way keeps it. */
+:where(.btn.primary) {
+  position: relative;
 }
 
 .btn:hover {
@@ -605,13 +719,13 @@ input[type='checkbox']:disabled {
   z-index: 2;
 }
 
-.segmented .btn:not(:first-child) {
+.segmented .btn:not(:first-of-type) {
   border-top-left-radius: 0;
   border-bottom-left-radius: 0;
   margin-left: -1px;
 }
 
-.segmented .btn:not(:last-child) {
+.segmented .btn:not(:last-of-type) {
   border-top-right-radius: 0;
   border-bottom-right-radius: 0;
 }
@@ -771,6 +885,45 @@ table.data-table td.data-table-text {
   align-items: center;
   justify-content: center;
   z-index: 100;
+  animation: modal-scrim-in var(--motion-base) var(--ease-out);
+}
+
+/* Closing: useModalDialog puts the overlay back after React removes it, with this class, to fade. */
+.modal-overlay.modal-leaving {
+  pointer-events: none;
+  animation: modal-scrim-out 120ms var(--ease-in) forwards;
+}
+
+.modal-overlay .modal {
+  animation: modal-card-in var(--motion-base) var(--ease-out);
+}
+
+.modal-overlay.modal-leaving .modal {
+  animation: modal-card-out 120ms var(--ease-in) forwards;
+}
+
+@keyframes modal-scrim-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes modal-scrim-out {
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes modal-card-in {
+  from {
+    transform: scale(var(--motion-pop));
+  }
+}
+
+@keyframes modal-card-out {
+  to {
+    transform: scale(var(--motion-pop));
+  }
 }
 
 .modal {
@@ -810,6 +963,27 @@ table.data-table td.data-table-text {
      first one that is not. */
   max-width: min(560px, calc(100vw - 48px));
   overflow-wrap: anywhere;
+  /* Closed: always mounted (see Toast.tsx), sunk a little and invisible. Visibility flips only
+     after the fade, so it stays on screen while it goes. */
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transform: translate(-50%, var(--motion-rise));
+  transition:
+    opacity 120ms var(--ease-in),
+    transform 120ms var(--ease-in),
+    visibility 0s linear 120ms;
+}
+
+.toast.open {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  transform: translateX(-50%);
+  transition:
+    opacity 180ms var(--ease-out),
+    transform 180ms var(--ease-out),
+    visibility 0s;
 }
 
 .toast-undo {
@@ -868,6 +1042,12 @@ table.data-table td.data-table-text {
   font-size: 13px;
   cursor: pointer;
   white-space: nowrap;
+  /* The highlight trails off rather than snapping, so a quick sweep down the list leaves a short
+     wake; it arrives faster than it leaves (see .hovered below). A color fade, so it stays under
+     reduced motion. */
+  transition:
+    background-color 120ms var(--ease-out),
+    color 120ms var(--ease-out);
 }
 
 /* Menu items that are real buttons (so the keyboard can reach them) keep the row's look. */
@@ -895,6 +1075,7 @@ button.picker-menu-row {
 button.picker-menu-row:focus-visible {
   background: var(--color-accent);
   color: var(--color-on-accent);
+  transition-duration: 60ms;
 }
 
 .picker-menu-search {
@@ -940,6 +1121,61 @@ button.picker-menu-row:focus-visible {
 .picker-menu-row-caret {
   color: var(--color-text-dim);
   flex-shrink: 0;
+  transition: transform calc(var(--motion-move) * 140ms) var(--ease-out);
+}
+
+/* Nudges toward the submenu it opens. */
+.picker-menu-row.hovered .picker-menu-row-caret {
+  transform: translateX(calc(2px * var(--motion-move)));
+}
+
+/* The gear dropdown (ManufacturerPickerDropdown): the menu drops 4px and unfolds from its top
+   edge as it opens; a submenu slides out from its parent (--flyout-from, set inline); either fades
+   out as it goes (fadeOutOnRemove adds .picker-menu-leaving). Reduced motion keeps the fades. */
+.picker-menu-drop {
+  transform-origin: top;
+  animation: picker-menu-drop calc(var(--motion-base) - 20ms) var(--ease-out);
+}
+
+.picker-menu-flyout {
+  animation: picker-menu-flyout calc(var(--motion-base) - 20ms) var(--ease-out);
+}
+
+.picker-menu.picker-menu-leaving {
+  pointer-events: none;
+  animation: picker-menu-leave 100ms var(--ease-in) forwards;
+}
+
+.picker-menu-flyout.picker-menu-leaving {
+  animation-duration: 80ms;
+}
+
+.picker-trigger-chevron {
+  transition: transform calc(var(--motion-move) * 160ms) var(--ease-out);
+}
+
+.picker-trigger[aria-expanded='true'] .picker-trigger-chevron {
+  transform: rotate(180deg);
+}
+
+@keyframes picker-menu-drop {
+  from {
+    opacity: 0;
+    transform: translateY(calc(-4px * var(--motion-move))) scaleY(calc(1 - 0.03 * var(--motion-move)));
+  }
+}
+
+@keyframes picker-menu-flyout {
+  from {
+    opacity: 0;
+    transform: translateX(calc(var(--flyout-from, -6px) * var(--motion-move)));
+  }
+}
+
+@keyframes picker-menu-leave {
+  to {
+    opacity: 0;
+  }
 }
 
 .manage-modal {
@@ -1525,7 +1761,7 @@ button.picker-menu-row:focus-visible {
   height: 20px;
   border-radius: 3px;
   background: var(--color-border);
-  transition: background 0.15s;
+  transition: background 150ms var(--ease-out);
 }
 
 .toggle-switch[aria-checked='true'] .toggle-track {
@@ -1547,11 +1783,22 @@ button.picker-menu-row:focus-visible {
      already gives 11.9:1 on its own. */
   border: 1px solid color-mix(in srgb, var(--color-text) 22%, transparent);
   box-shadow: 0 1px 2px var(--color-shadow);
-  transition: left 0.15s;
+  /* A slight overshoot as it lands, and a stretch toward where it's going while pressed. */
+  transition:
+    left calc(var(--motion-move) * 200ms) var(--ease-spring),
+    width calc(var(--motion-move) * 120ms) var(--ease-out);
 }
 
 .toggle-switch[aria-checked='true'] .toggle-knob {
   left: 16px;
+}
+
+.toggle-switch:active:not(:disabled) .toggle-knob {
+  width: calc(16px + 4px * var(--motion-move));
+}
+
+.toggle-switch[aria-checked='true']:active:not(:disabled) .toggle-knob {
+  left: calc(16px - 4px * var(--motion-move));
 }
 
 /* Field chip — sharp 2px selectable pill for multi-select "fields to include" lists. */
@@ -1811,20 +2058,18 @@ input[type='checkbox']:focus-visible {
 }
 
 .gear-row-flash > td {
-  animation: gear-row-flash 1.3s ease-out;
+  animation: var(--motion-row-flash) 1.3s ease-out;
 }
 
-/* Pulsing is the part that causes trouble here, not the highlight — hold a steady tint and fade
-   it out once instead of dropping the cue altogether. */
-@media (prefers-reduced-motion: reduce) {
-  @keyframes gear-row-flash {
-    0%,
-    70% {
-      background-color: color-mix(in srgb, var(--color-accent) 24%, transparent);
-    }
-    100% {
-      background-color: transparent;
-    }
+/* Reduced motion's version (--motion-row-flash): pulsing is the part that causes trouble here, not
+   the highlight, so hold a steady tint and fade it out once instead of dropping the cue. */
+@keyframes gear-row-flash-steady {
+  0%,
+  70% {
+    background-color: color-mix(in srgb, var(--color-accent) 24%, transparent);
+  }
+  100% {
+    background-color: transparent;
   }
 }
 
@@ -2331,6 +2576,11 @@ table.data-table tr.band-divider-row.is-active td {
   box-shadow: inset 4px 0 0 var(--color-accent);
 }
 .band-divider {
+  /* Positioned so its screen-reader-only "Active band" text is placed inside the sheet. Without it
+     that absolutely positioned text belonged to <body>: on an active band below the fold it
+     stretched the whole page, which then scrolled the toolbar away and left a blank strip at the
+     bottom. */
+  position: relative;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -2632,4 +2882,216 @@ table.data-table td.band-new-source input {
 
 .session-notes-editor .selectedCell {
   background: color-mix(in srgb, var(--color-accent) 16%, var(--color-bg));
+}
+
+/* Click ripple on primary buttons, added by utils/motion.ts. The host clips it to the button's
+   shape without the button itself needing overflow: hidden. */
+.btn-ripple-host {
+  position: absolute;
+  inset: -1px;
+  border-radius: inherit;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.btn-ripple {
+  position: absolute;
+  width: 8px;
+  height: 8px;
+  margin: -4px 0 0 -4px;
+  border-radius: 50%;
+  background: currentColor;
+  opacity: 0;
+  animation: btn-ripple var(--motion-ripple) var(--ease-out);
+}
+
+/* Reduced motion: the whole button flashes instead of a circle spreading. */
+.btn-ripple.flash {
+  inset: 0;
+  width: auto;
+  height: auto;
+  margin: 0;
+  border-radius: 0;
+  animation-name: btn-ripple-flash;
+}
+
+@keyframes btn-ripple {
+  from {
+    opacity: 0.24;
+    transform: scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: scale(var(--ripple-scale, 36));
+  }
+}
+
+@keyframes btn-ripple-flash {
+  from {
+    opacity: 0.16;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+/* A row of tab buttons whose accent fill slides to the current one (useSlideIndicator). The fill
+   has to pass OVER the other buttons' backgrounds but UNDER every label, so each button's own
+   background moves to a ::before at z-index -1, and the indicator joins it at -1 as the group's
+   last child, which puts it above them in paint order. A button that became a stacking context
+   (z-index, a transform) would take its ::before above the fill with it, so z-index is pinned off
+   here and the current tab's ::before fades out. */
+.slide-group {
+  position: relative;
+  isolation: isolate;
+}
+
+.slide-group.slide-group > .btn {
+  position: relative;
+  z-index: auto;
+  background: transparent;
+  transition:
+    transform var(--motion-base) var(--ease-out),
+    color 180ms var(--ease-out);
+}
+
+.slide-group > .btn::before {
+  content: '';
+  position: absolute;
+  inset: -1px;
+  z-index: -1;
+  border-radius: inherit;
+  background: var(--color-surface-alt);
+  transition: opacity 180ms var(--ease-out);
+}
+
+.slide-group > .btn.primary::before {
+  opacity: 0;
+}
+
+.slide-indicator {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: -1;
+  border-radius: var(--radius);
+  background: var(--color-accent);
+  pointer-events: none;
+  transition:
+    transform calc(var(--motion-move) * 180ms) var(--ease-out),
+    width calc(var(--motion-move) * 180ms) var(--ease-out),
+    height calc(var(--motion-move) * 180ms) var(--ease-out);
+}
+
+/* The autosave confirmation: slides up into place as the check pops in. */
+.save-confirm {
+  animation: save-confirm-in 120ms var(--ease-out);
+}
+
+.save-confirm svg {
+  animation: save-confirm-check calc(var(--motion-move) * 240ms) var(--ease-spring);
+}
+
+@keyframes save-confirm-in {
+  from {
+    opacity: 0;
+    transform: translateY(calc(var(--motion-rise) / 2));
+  }
+}
+
+@keyframes save-confirm-check {
+  from {
+    transform: scale(0.5);
+  }
+}
+
+/* Settings' sidebar as a slide-group: the selection is the sliding indicator, so the current item
+   draws no fill of its own, hovered or not, and the indicator takes the items' rounder corners. */
+.settings-nav.slide-group .settings-nav-item.active {
+  background: transparent;
+}
+
+.settings-nav .slide-indicator {
+  border-radius: 7px;
+}
+
+/* Layout Palette: the category rail. The selection is a sliding indicator (PaletteCategoryRail),
+   hover tints fade in quickly and out slowly, and while a row is being dragged the selected row
+   draws its own fill again because the indicator can't follow the drag. */
+.palette-rail-row {
+  transition:
+    background-color 120ms var(--ease-out),
+    color 180ms var(--ease-out);
+}
+
+.palette-rail-row > * {
+  transition: color 180ms var(--ease-out);
+}
+
+.palette-rail-row:hover {
+  background: var(--color-surface-alt);
+  transition-duration: 60ms, 180ms;
+}
+
+.palette-rail-row.selected {
+  background: transparent;
+}
+
+.palette-rail.dragging .palette-rail-row.selected {
+  background: var(--color-accent);
+  transition: none;
+}
+
+.palette-rail .slide-indicator {
+  border-radius: 7px;
+}
+
+/* A row picked up to reorder lifts off the list: a shadow, and a slight grow unless motion is
+   reduced. `scale` composes with the drag library's inline transform rather than replacing it. */
+.sortable-lifted {
+  position: relative;
+  z-index: 1;
+  box-shadow: 0 6px 16px var(--color-shadow);
+  scale: calc(1 + 0.02 * var(--motion-move));
+  transition:
+    box-shadow 160ms var(--ease-out),
+    scale calc(var(--motion-move) * 160ms) var(--ease-out);
+}
+
+.palette-rail-row.sortable-lifted:not(.selected) {
+  background: var(--color-surface);
+}
+
+/* Switching categories: the blocks pane fades and rises into place. */
+.palette-pane-in {
+  animation: palette-pane-in 120ms var(--ease-out);
+}
+
+@keyframes palette-pane-in {
+  from {
+    opacity: 0;
+    transform: translateY(calc(var(--motion-rise) / 2));
+  }
+}
+
+/* A control that swaps in for another (Rename's text box, "+ New category"'s) fades in. */
+.fade-in-quick {
+  animation: fade-in-quick 120ms var(--ease-out);
+}
+
+@keyframes fade-in-quick {
+  from {
+    opacity: 0;
+  }
+}
+
+/* The color grid's swatches grow a little under the pointer, and the selected ring eases over. */
+.swatch-btn {
+  transition:
+    box-shadow 120ms var(--ease-out),
+    transform calc(var(--motion-move) * 120ms) var(--ease-out);
+}
+
+.swatch-btn:hover {
+  transform: scale(calc(1 + 0.12 * var(--motion-move)));
 }

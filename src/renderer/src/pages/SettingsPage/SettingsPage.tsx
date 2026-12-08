@@ -26,6 +26,7 @@ import FeedbackForm from './FeedbackForm'
 import AccessibilityEditor from './AccessibilityEditor'
 import NoteTemplatesEditor from './NoteTemplatesEditor'
 import ManagePresetsModal from '../PresetManager/ManagePresetsModal'
+import { useSlideIndicator } from '@renderer/hooks/useSlideIndicator'
 
 type Subview =
   | { kind: 'main' }
@@ -65,6 +66,7 @@ const TAB_GROUPS = ['App', 'Setup Sheets', 'Gear', 'Data & Help'] as const
 type TabGroup = (typeof TAB_GROUPS)[number]
 
 export default function SettingsPage(): JSX.Element {
+  const sidebar = useSlideIndicator<HTMLElement>('.settings-nav-item.active')
   const goToHome = useNavigationStore((s) => s.goToHome)
   const closeSettings = useNavigationStore((s) => s.closeSettings)
   const themePreference = useThemeStore((s) => s.preference)
@@ -235,7 +237,7 @@ export default function SettingsPage(): JSX.Element {
       </div>
 
       <div className="settings-layout">
-        <nav className="settings-nav" aria-label="Settings sections">
+        <nav ref={sidebar.groupRef} className="settings-nav slide-group" aria-label="Settings sections">
           {TAB_GROUPS.map((group, i) => (
             <div key={group} role="group" aria-labelledby={`settings-group-${i}`}>
               <div id={`settings-group-${i}`} className="settings-nav-heading">
@@ -253,6 +255,7 @@ export default function SettingsPage(): JSX.Element {
               ))}
             </div>
           ))}
+          {sidebar.indicator}
         </nav>
         <div className="settings-content">
           {activeTab === 'general' && (

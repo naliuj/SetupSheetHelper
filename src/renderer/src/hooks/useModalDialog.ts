@@ -1,4 +1,5 @@
-import { useEffect, useRef, type KeyboardEvent, type RefObject } from 'react'
+import { useEffect, useLayoutEffect, useRef, type KeyboardEvent, type RefObject } from 'react'
+import { fadeOutAfterClose } from '@renderer/utils/motion'
 
 /** Elements that can hold keyboard focus, in DOM order. Excludes anything disabled, explicitly
  *  removed from the tab order, or not rendered — a hidden trailing button would otherwise become a
@@ -78,6 +79,16 @@ export function useModalDialog(label: string, active = true): ModalDialogProps {
       // exactly the thing the dialog deletes.
       if (opener?.isConnected) opener.focus()
     }
+  }, [active])
+
+  // The closing fade. Captured here so every modal gets it without its parent keeping it mounted
+  // through the animation. Only an overlay can fade on its own: it is fixed to the window, so it
+  // looks the same appended to <body>, which a bare card would not.
+  useLayoutEffect(() => {
+    if (!active) return
+    const overlay = ref.current?.closest<HTMLElement>('.modal-overlay')
+    if (!overlay) return
+    return () => fadeOutAfterClose(overlay)
   }, [active])
 
   function onKeyDown(e: KeyboardEvent<HTMLDivElement>): void {

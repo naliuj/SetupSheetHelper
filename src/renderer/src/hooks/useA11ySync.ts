@@ -16,6 +16,7 @@ export function useA11ySync(): void {
         // spells out: effects run child-first, so a descendant reading a resolved CSS variable
         // would otherwise see the old value on the render this change causes.
         document.documentElement.dataset.contrast = state.contrast
+        document.documentElement.dataset.motion = state.motion
         useA11yPrefsStore.setState(state)
       }),
     []

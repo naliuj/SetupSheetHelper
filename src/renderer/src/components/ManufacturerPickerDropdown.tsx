@@ -1,8 +1,9 @@
-import { useEffect, useId, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { createPortal } from 'react-dom'
 import { byManufacturerThenModel, stripManufacturerPrefix } from '@shared/utils/manufacturerPrefix'
 import Icon from '@renderer/components/Icon'
 import type { GearSearchGroup } from '@renderer/state/gearSearchGroups'
+import { fadeOutOnRemove } from '@renderer/utils/motion'
 
 export interface PickerItem {
   id: number
@@ -164,6 +165,24 @@ export default function ManufacturerPickerDropdown<T extends PickerItem>({
   const uid = useId()
   const rowId = (depth: number, key: string): string => `${uid}-${depth}-${idPart(key)}`
   const listId = (depth: number): string => `${uid}-list-${depth}`
+
+  // Every menu panel fades out as it unmounts: a submenu whenever its maker loses the highlight, the
+  // top panel only when the whole menu closes. Not when the top panel swaps between the tree and
+  // search results, where the old panel would fade on top of its replacement.
+  // When the menu opened, so the top panel drops in once: not again when typing swaps the tree for
+  // search results (or back) a moment later.
+  const openedAtRef = useRef(0)
+  useEffect(() => {
+    openedAtRef.current = open ? performance.now() : 0
+  }, [open])
+  const dropClass =
+    openedAtRef.current > 0 && performance.now() - openedAtRef.current > 200 ? 'picker-menu' : 'picker-menu picker-menu-drop'
+
+  const fadeOnClose = useCallback((el: HTMLDivElement | null) => {
+    if (!el) return
+    const flyout = el.classList.contains('picker-menu-flyout')
+    return () => fadeOutOnRemove(el, 'picker-menu-leaving', () => flyout || !containerRef.current?.isConnected)
+  }, [])
 
   const selectedItem = useMemo(() => items.find((i) => i.id === selectedId) ?? null, [items, selectedId])
 
@@ -506,7 +525,8 @@ export default function ManufacturerPickerDropdown<T extends PickerItem>({
     const pos = clampPosition(anchor, 'below')
     return (
       <div
-        className="picker-menu"
+        ref={fadeOnClose}
+        className={dropClass}
         style={{ position: 'fixed', top: pos.top, left: pos.left, width: MENU_WIDTH, maxHeight: MENU_MAX_HEIGHT }}
       >
         {renderSearchRow()}
@@ -541,8 +561,20 @@ export default function ManufacturerPickerDropdown<T extends PickerItem>({
     const levelDiv = (
       <div
         key={`level-${depth}`}
-        className="picker-menu"
-        style={{ position: 'fixed', top: pos.top, left: pos.left, width: MENU_WIDTH, maxHeight: MENU_MAX_HEIGHT }}
+        ref={fadeOnClose}
+        className={depth === 0 ? dropClass : 'picker-menu picker-menu-flyout'}
+        style={
+          {
+            position: 'fixed',
+            top: pos.top,
+            left: pos.left,
+            width: MENU_WIDTH,
+            maxHeight: MENU_MAX_HEIGHT,
+            // A submenu slides out from its parent: from the left normally, from the right when it
+            // had to open on the parent's left for lack of room.
+            '--flyout-from': pos.left < anchor.left ? '6px' : '-6px'
+          } as CSSProperties
+        }
       >
         {depth === 0 && renderSearchRow()}
         {/* Rows get their own listbox (display: contents, so layout is unchanged) because level 0's
@@ -682,7 +714,12 @@ export default function ManufacturerPickerDropdown<T extends PickerItem>({
         <span className="picker-trigger-label" title={triggerLabel}>
           {triggerLabel}
         </span>
-        <Icon name="chevron-down" size={14} style={{ color: 'var(--color-text-dim)', flexShrink: 0 }} />
+        <Icon
+          name="chevron-down"
+          size={14}
+          className="picker-trigger-chevron"
+          style={{ color: 'var(--color-text-dim)', flexShrink: 0 }}
+        />
       </button>
       {open &&
         triggerRef.current &&

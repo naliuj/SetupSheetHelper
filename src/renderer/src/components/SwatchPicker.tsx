@@ -1,6 +1,7 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import SwatchGrid from './SwatchGrid'
+import { fadeOutOnRemove } from '@renderer/utils/motion'
 
 interface Props {
   value: string | null
@@ -38,7 +39,16 @@ export default function SwatchPicker({
   const [open, setOpen] = useState(false)
   const [pos, setPos] = useState<{ top: number; left: number }>({ top: 0, left: 0 })
   const triggerRef = useRef<HTMLButtonElement>(null)
-  const popoverRef = useRef<HTMLDivElement>(null)
+  const popoverRef = useRef<HTMLDivElement | null>(null)
+  // Drops in when it opens (.picker-menu-drop) and fades out when it closes.
+  const popoverMount = useCallback((el: HTMLDivElement | null) => {
+    popoverRef.current = el
+    if (!el) return
+    return () => {
+      popoverRef.current = null
+      fadeOutOnRemove(el, 'picker-menu-leaving')
+    }
+  }, [])
 
   useEffect(() => {
     if (!open) return
@@ -119,8 +129,8 @@ export default function SwatchPicker({
       {open &&
         createPortal(
           <div
-            ref={popoverRef}
-            className="picker-menu"
+            ref={popoverMount}
+            className="picker-menu picker-menu-drop"
             style={{ position: 'fixed', top: pos.top, left: pos.left, padding: 8 }}
           >
             <SwatchGrid
