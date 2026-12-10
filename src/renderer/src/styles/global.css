@@ -3356,16 +3356,17 @@ table.data-table td.band-new-source input {
   transform: scale(calc(1 + 0.12 * var(--motion-move)));
 }
 
-/* Settings → Keybinds keyboard map */
+/* Settings → Keybinds keyboard map, in the soft rounded button style: borderless tinted keys, the
+   bound ones (and toggled modifiers) solid accent. */
 .kbd-map {
   --kbd-u: 34px;
   display: inline-flex;
   flex-direction: column;
   gap: 4px;
-  padding: 8px;
+  padding: 10px;
   background: var(--color-surface-alt);
   border: 1px solid var(--color-border);
-  border-radius: var(--radius);
+  border-radius: var(--radius-lg);
 }
 .kbd-row {
   display: flex;
@@ -3378,11 +3379,23 @@ table.data-table td.band-new-source input {
   display: flex;
   align-items: center;
   justify-content: center;
+  font: inherit;
   font-size: 12px;
+  font-weight: 500;
   color: var(--color-text-dim);
-  background: var(--color-surface);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius);
+  background: color-mix(in srgb, var(--color-text) 8%, transparent);
+  border: 1px solid var(--btn-edge, transparent);
+  border-radius: 8px;
+  transition:
+    background-color var(--motion-base) var(--ease-out),
+    transform var(--motion-base) var(--ease-out);
+}
+button.kbd-key:hover {
+  background: color-mix(in srgb, var(--color-text) 13%, transparent);
+}
+button.kbd-key:active {
+  transform: scale(var(--motion-press));
+  transition-duration: var(--motion-fast);
 }
 .kbd-inert {
   opacity: 0.5;
@@ -3397,7 +3410,11 @@ table.data-table td.band-new-source input {
   cursor: pointer;
   color: var(--color-on-accent);
   background: var(--color-accent);
-  border-color: var(--color-accent);
+  box-shadow: 0 1px 2px var(--color-shadow);
+}
+button.kbd-bound:hover,
+button.kbd-mod.on:hover {
+  background: color-mix(in srgb, var(--color-accent) 88%, #fff);
 }
 .keybind-row-highlight {
   outline: 2px solid var(--color-accent);
