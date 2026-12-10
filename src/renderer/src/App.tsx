@@ -143,17 +143,20 @@ export default function App(): JSX.Element {
 
   return (
     <div className="app-shell">
-      <div className="top-bar">
-        <img src={appIcon} alt="" className="top-bar-icon" />
-        <h1>Setup Sheet Helper</h1>
-        <button className="btn small" onClick={goToHome}>
-          Home
-        </button>
-        <div className="spacer" />
-        <button className="btn small" onClick={() => goToSettings()}>
-          Settings
-        </button>
-      </div>
+      {/* The editor's own crumb row carries Home and Settings. */}
+      {view !== 'setup' && (
+        <div className="top-bar">
+          <img src={appIcon} alt="" className="top-bar-icon" />
+          <h1>Setup Sheet Helper</h1>
+          <button className="btn small" onClick={goToHome}>
+            Home
+          </button>
+          <div className="spacer" />
+          <button className="btn small" onClick={() => goToSettings()}>
+            Settings
+          </button>
+        </div>
+      )}
       {view === 'home' && <Home />}
       {view === 'setup' && <SetupEditor />}
       {view === 'studioSetup' && <StudioSetupPage />}

@@ -134,13 +134,13 @@ export default function TableModeToolbar(): JSX.Element {
             setBandStep('list')
             setBandsOpen((v) => !v)
           }}
-          aria-label="Bands"
           title={['Bands: add, reorder, or pick the one you are adding to', formatCombo(resolveKeybind('next-band'))].filter(Boolean).join(' · ')}
           aria-haspopup="menu"
           aria-expanded={bandsOpen}
-          style={{ display: 'inline-flex', alignItems: 'center' }}
+          style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}
         >
           <Layers size={15} aria-hidden="true" />
+          Bands
         </button>
         {bandsOpen && (
           <div className="picker-menu" role="menu" style={{ position: 'absolute', top: '100%', left: 0, marginTop: 4, minWidth: 240 }}>
@@ -222,6 +222,7 @@ export default function TableModeToolbar(): JSX.Element {
       </div>
 
       <div style={{ display: 'flex', alignItems: 'center', gap: 4 }} title="Outboard columns">
+        <span style={{ fontSize: 12, color: 'var(--color-text-dim)', marginRight: 4 }}>Outboard</span>
         <button
           className="btn small"
           onClick={removeOutboardColumn}

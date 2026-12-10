@@ -10,6 +10,7 @@ import { createPatchbayStore, usePatchbayStore } from '@renderer/state/patchbayS
 import { PatchbayStoreProvider } from '@renderer/state/patchbayStoreContext'
 import { CatalogStoreProvider } from '@renderer/state/catalogStoreContext'
 import SetupEditorPane from './SetupEditorPane'
+import EditorAppButtons from './EditorAppButtons'
 import SplitDivider from './SplitDivider'
 import Toast from '@renderer/components/Toast'
 
@@ -149,9 +150,12 @@ export default function SplitSetupView({
         <div>
           <button onClick={onBackToHome}>Home</button> / Split View
         </div>
-        <button className="btn" onClick={handleClose} disabled={closing}>
-          {closing ? 'Closing…' : 'Close Split View'}
-        </button>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+          <EditorAppButtons />
+          <button className="btn" onClick={handleClose} disabled={closing}>
+            {closing ? 'Closing…' : 'Close Split View'}
+          </button>
+        </div>
       </div>
       <div style={{ display: 'flex', flex: 1, minHeight: 0 }}>
         <div

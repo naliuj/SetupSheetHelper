@@ -350,59 +350,22 @@ input[type='checkbox']:disabled {
    the whole table dropped while it showed and jumped back up once the save landed: a click aimed
    at a cell in that moment hit the row next to it. Kept on one line: where there's no room it
    shortens to an ellipsis instead of pushing the buttons further off the toolbar. */
-.top-bar .toolbar-status {
+.top-bar .toolbar-status,
+.setup-header .toolbar-status {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
   min-width: 0;
 }
 
-/* Setup Editor toolbar: the fields, then the status slot and buttons. When both groups can't share
-   a row (narrow window, Split View pane) the actions group drops to a second row. Whether it wraps
-   depends only on the width: the status slot is a fixed size to the layout (see below), so
-   "Unsaved changes" or "Saved" appearing never adds or removes a row. The fields shrink to their
-   floors (min-content) before the wrap happens. */
-.setup-toolbar {
-  flex-wrap: wrap;
-  row-gap: 8px;
-}
-
-.setup-toolbar-fields,
+/* The header's status slot and buttons. When they can't share a row with the title (narrow window,
+   Split View pane) they drop to a second row; whether that happens depends only on the width, since
+   the status slot is a fixed size to the layout (see below), so "Unsaved changes" or "Saved"
+   appearing never adds or removes a row. */
 .setup-toolbar-actions {
   display: flex;
   align-items: center;
   gap: 12px;
-}
-
-.setup-toolbar-fields {
-  /* Takes the free room first, up to its full width; whatever is left goes to the status slot. */
-  flex: 1000 1 0;
-  min-width: min-content;
-  max-width: max-content;
-}
-
-/* min-width is each box's floor, max-width its full size. The percentage width is what lets the
-   group's min-content be the floors and its max-content the full sizes (a text input with a
-   percentage width contributes nothing to min-content), so it shrinks before it wraps. */
-.setup-toolbar-fields .setup-name-input {
-  width: 100%;
-  min-width: 120px;
-  max-width: 240px;
-  flex: 2 1 auto;
-}
-
-.setup-toolbar-fields .setup-meta-input:not([type='date']) {
-  width: 100%;
-  min-width: 72px;
-  max-width: 120px;
-  flex: 1 1 auto;
-}
-
-.setup-toolbar-fields .setup-meta-input[type='date'] {
-  flex-shrink: 0;
-}
-
-.setup-toolbar-actions {
   flex: 1 1 auto;
   min-width: 0;
   justify-content: flex-end;
@@ -449,17 +412,159 @@ input[type='checkbox']:disabled {
   border-color: var(--color-border);
 }
 
-/* Setup Editor toolbar's date/engineer/artist fields — previously an identical inline style
-   object repeated three times. Also self-contained for the same specificity reason as
-   .setup-name-input above (a bare <input> with no type/class would otherwise be caught by the
-   generic themed-input rule at a higher specificity than a second class could override). */
-.setup-meta-input {
+/* The Setup Editor's header: the setup's name as a title with its session details under it and
+   its actions to the right, then the mode tabs. The editor's crumb row above it stands in for the
+   app bar (see App.tsx). */
+.editor-crumbs {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 16px;
+}
+
+.editor-crumbs .spacer {
+  flex: 1;
+}
+
+.setup-header {
+  padding: 10px 16px 0;
+  background: var(--color-surface);
+  border-top: 1px solid var(--color-border);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.setup-header-top {
+  display: flex;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+}
+
+.setup-header-title {
+  flex: 1000 1 360px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.setup-title-input {
+  width: 100%;
+  max-width: 560px;
+  margin-left: -6px;
+  font-size: 22px;
+  font-weight: 650;
+}
+
+.setup-header .setup-toolbar-actions {
+  padding-bottom: 6px;
+}
+
+/* Date / engineer / artist and the Notes button: an icon and a borderless field that reads as text,
+   with the same hover border as the name as its editable hint. The input is self-contained for the
+   same specificity reason as .setup-name-input above (a bare <input> with no type/class would
+   otherwise be caught by the generic themed-input rule). */
+.setup-details {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  margin-left: -8px;
+}
+
+.setup-detail {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 4px 0 8px;
+  border: 1px solid transparent;
   border-radius: var(--radius);
-  border: 1px solid var(--color-border);
-  background: var(--color-bg);
+  background: transparent;
+  color: var(--color-text-dim);
+  font: inherit;
+  font-size: 13px;
+}
+
+.setup-detail:hover {
+  border-color: var(--color-border);
+}
+
+.setup-detail-button {
+  padding: 5px 8px;
+  cursor: pointer;
   color: var(--color-text);
-  padding: 4px 6px;
-  width: 120px;
+}
+
+.setup-meta-input {
+  border: 0;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--color-text);
+  padding: 4px 2px;
+  font-size: 13px;
+}
+
+.setup-meta-text {
+  width: 9em;
+}
+
+.setup-meta-input::placeholder {
+  color: var(--color-text-dim);
+}
+
+.mode-tabs-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.mode-tabs-row .spacer {
+  flex: 1;
+}
+
+.mode-tabs {
+  display: flex;
+  gap: 18px;
+}
+
+.mode-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 10px 2px;
+  border: 0;
+  background: transparent;
+  color: var(--color-text-dim);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: color var(--motion-base) var(--ease-out);
+}
+
+.mode-tab:hover,
+.mode-tab[aria-pressed='true'] {
+  color: var(--color-text);
+}
+
+.mode-tab:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+  pointer-events: none;
+}
+
+.mode-tabs > .mode-tab {
+  position: relative;
+  z-index: auto;
+}
+
+/* The current tab's underline slides between tabs (useSlideIndicator): the indicator is the tab's
+   own box, drawing only its bottom edge. */
+.mode-tabs .slide-indicator {
+  border-radius: 0;
+  background: transparent;
+  box-shadow: inset 0 -2px 0 var(--color-accent);
 }
 
 .nav-crumbs {
