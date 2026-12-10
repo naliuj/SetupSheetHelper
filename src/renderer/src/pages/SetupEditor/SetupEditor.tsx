@@ -1,4 +1,7 @@
+import { useEffect, useState } from 'react'
 import { useNavigationStore } from '@renderer/state/navigationStore'
+import { useEditorToolbarStore } from '@renderer/state/editorToolbarStore'
+import EditorAppButtons from './EditorAppButtons'
 import SetupEditorPane from './SetupEditorPane'
 import SplitSetupView from './SplitSetupView'
 import Toast from '@renderer/components/Toast'
@@ -20,6 +23,17 @@ export default function SetupEditor(): JSX.Element {
   const goToHome = useNavigationStore((s) => s.goToHome)
   const mode = useNavigationStore((s) => s.editorMode)
   const setMode = useNavigationStore((s) => s.setEditorMode)
+  const headerLayout = useEditorToolbarStore((s) => s.layout) === 'header'
+  const [studioName, setStudioName] = useState<string | null>(null)
+
+  useEffect(() => {
+    let cancelled = false
+    setStudioName(null)
+    if (studioId) void window.api.studios.get(studioId).then((studio) => !cancelled && setStudioName(studio?.name ?? null))
+    return () => {
+      cancelled = true
+    }
+  }, [studioId])
 
   if (!studioId) {
     return (
@@ -47,6 +61,17 @@ export default function SetupEditor(): JSX.Element {
 
   return (
     <div className="page" style={{ display: 'flex', flexDirection: 'column', height: '100%', padding: 0 }}>
+      {/* The header layout's stand-in for the app bar; the rail layout carries these itself. */}
+      {headerLayout && (
+        <div className="editor-crumbs">
+          <nav className="nav-crumbs" aria-label="Breadcrumb">
+            <button onClick={goToHome}>Home</button>
+            {studioName && <> / {studioName}</>}
+          </nav>
+          <div className="spacer" />
+          <EditorAppButtons />
+        </div>
+      )}
       <SetupEditorPane
         buildingId={buildingId}
         studioId={studioId}

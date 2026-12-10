@@ -1,4 +1,5 @@
 import { useEffect } from 'react'
+import { Settings } from 'lucide-react'
 import { useNavigationStore } from './state/navigationStore'
 import { useThemeSync } from './hooks/useThemeSync'
 import { useA11ySync } from './hooks/useA11ySync'
@@ -9,6 +10,7 @@ import { useColumnPrefsStore } from './state/columnPrefsStore'
 import { usePdfLayoutPrefsStore } from './state/pdfLayoutPrefsStore'
 import { useKeybindPrefsStore } from './state/keybindPrefsStore'
 import { useHomeLayoutStore } from './state/homeLayoutStore'
+import { useEditorToolbarStore } from './state/editorToolbarStore'
 import { useLayoutWindowStore } from './state/layoutWindowStore'
 import { blurActiveElement, useQuitFlush } from './state/flushRegistry'
 import { normalizeKeyEvent } from '@shared/constants/keybindActions'
@@ -73,6 +75,7 @@ export default function App(): JSX.Element {
   // General.
   useEffect(() => {
     useHomeLayoutStore.getState().load()
+    useEditorToolbarStore.getState().load()
   }, [])
 
   // Whether the standalone Layout Mode window is currently open, and for which setup — read by
@@ -143,7 +146,7 @@ export default function App(): JSX.Element {
 
   return (
     <div className="app-shell">
-      {/* The editor's own rail carries Home and Settings. */}
+      {/* The editor's own rail, or its crumb row in the header layout, carries Home and Settings. */}
       {view !== 'setup' && (
         <div className="top-bar">
           <img src={appIcon} alt="" className="top-bar-icon" />
@@ -152,7 +155,8 @@ export default function App(): JSX.Element {
             Home
           </button>
           <div className="spacer" />
-          <button className="btn small" onClick={() => goToSettings()}>
+          <button className="btn small inline-icon-text" onClick={() => goToSettings()}>
+            <Settings size={14} aria-hidden="true" />
             Settings
           </button>
         </div>

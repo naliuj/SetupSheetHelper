@@ -10,6 +10,8 @@ import { createPatchbayStore, usePatchbayStore } from '@renderer/state/patchbayS
 import { PatchbayStoreProvider } from '@renderer/state/patchbayStoreContext'
 import { CatalogStoreProvider } from '@renderer/state/catalogStoreContext'
 import SetupEditorPane from './SetupEditorPane'
+import EditorAppButtons from './EditorAppButtons'
+import { useEditorToolbarStore } from '@renderer/state/editorToolbarStore'
 import SplitDivider from './SplitDivider'
 import Toast from '@renderer/components/Toast'
 
@@ -86,6 +88,7 @@ export default function SplitSetupView({
   const [activePane, setActivePane] = useState<'left' | 'right'>('left')
   const [ratio, setRatio] = useState(DEFAULT_RATIO)
   const [closing, setClosing] = useState(false)
+  const headerLayout = useEditorToolbarStore((s) => s.layout) === 'header'
   const ratioSaveTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   // Load the persisted split ratio once on mount.
@@ -149,9 +152,13 @@ export default function SplitSetupView({
         <div>
           <button onClick={onBackToHome}>Home</button> / Split View
         </div>
-        <button className="btn" onClick={handleClose} disabled={closing}>
-          {closing ? 'Closing…' : 'Close Split View'}
-        </button>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+          {/* Each pane's rail has these in the rail layout. */}
+          {headerLayout && <EditorAppButtons />}
+          <button className="btn" onClick={handleClose} disabled={closing}>
+            {closing ? 'Closing…' : 'Close Split View'}
+          </button>
+        </div>
       </div>
       <div style={{ display: 'flex', flex: 1, minHeight: 0 }}>
         <div

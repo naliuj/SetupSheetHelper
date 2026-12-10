@@ -178,6 +178,8 @@ export const APP_SETTINGS_KEYS = {
   keybindOverrides: 'keybind_overrides',
   /** HomeLayout: 'blocks' | 'tree' | 'twoPane' | 'miller' — home screen presentation. Absent/garbage → 'blocks'. */
   homeLayout: 'home_layout',
+  /** EditorToolbarLayout: 'rail' | 'header' — how the Setup Editor lays out its toolbar. Absent/garbage → 'rail'. */
+  editorToolbarLayout: 'editor_toolbar_layout',
   /** Last app version (from app.getVersion()) the user has seen the "What's New" changelog for.
    *  Absent → fresh install; the current version is recorded silently without showing the modal. */
   lastSeenVersion: 'last_seen_version',
