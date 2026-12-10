@@ -47,9 +47,6 @@ export default function SetupEditor(): JSX.Element {
 
   return (
     <div className="page" style={{ display: 'flex', flexDirection: 'column', height: '100%', padding: 0 }}>
-      <div className="nav-crumbs" style={{ padding: '10px 16px 0' }}>
-        <button onClick={goToHome}>Home</button> / Setup Editor
-      </div>
       <SetupEditorPane
         buildingId={buildingId}
         studioId={studioId}

@@ -375,6 +375,7 @@ input[type='checkbox']:disabled {
 }
 
 .setup-toolbar-fields {
+  gap: 4px;
   /* Takes the free room first, up to its full width; whatever is left goes to the status slot. */
   flex: 1000 1 0;
   min-width: min-content;
@@ -391,14 +392,15 @@ input[type='checkbox']:disabled {
   flex: 2 1 auto;
 }
 
-.setup-toolbar-fields .setup-meta-input:not([type='date']) {
+.setup-toolbar-fields .setup-detail:not(.setup-detail-date):not(.setup-detail-button) {
   width: 100%;
-  min-width: 72px;
-  max-width: 120px;
+  min-width: 96px;
+  max-width: 160px;
   flex: 1 1 auto;
 }
 
-.setup-toolbar-fields .setup-meta-input[type='date'] {
+.setup-toolbar-fields .setup-detail-date,
+.setup-toolbar-fields .setup-detail-button {
   flex-shrink: 0;
 }
 
@@ -449,17 +451,146 @@ input[type='checkbox']:disabled {
   border-color: var(--color-border);
 }
 
-/* Setup Editor toolbar's date/engineer/artist fields — previously an identical inline style
-   object repeated three times. Also self-contained for the same specificity reason as
-   .setup-name-input above (a bare <input> with no type/class would otherwise be caught by the
-   generic themed-input rule at a higher specificity than a second class could override). */
-.setup-meta-input {
+/* Setup Editor toolbar's date/engineer/artist fields and the Notes button: an icon and a borderless
+   field that reads as text, with the same hover border as the name as its editable hint. The input
+   is self-contained for the same specificity reason as .setup-name-input above (a bare <input>
+   with no type/class would otherwise be caught by the generic themed-input rule). */
+.setup-detail {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 4px 0 8px;
+  border: 1px solid transparent;
   border-radius: var(--radius);
-  border: 1px solid var(--color-border);
-  background: var(--color-bg);
+  background: transparent;
+  color: var(--color-text-dim);
+  font: inherit;
+  font-size: 13px;
+}
+
+.setup-detail:hover {
+  border-color: var(--color-border);
+}
+
+.setup-detail-button {
+  padding: 5px 8px;
+  cursor: pointer;
   color: var(--color-text);
-  padding: 4px 6px;
-  width: 120px;
+}
+
+.setup-meta-input {
+  border: 0;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--color-text);
+  padding: 4px 2px;
+  width: 100%;
+  min-width: 0;
+  font-size: 13px;
+}
+
+.setup-meta-input::placeholder {
+  color: var(--color-text-dim);
+}
+
+/* The Setup Editor's frame: a rail of modes and app navigation down the left, the setup's own bar
+   and the mode's content to its right. In Split View each pane has its own. */
+.editor-shell {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+
+.editor-main {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+}
+
+.editor-rail {
+  flex: none;
+  width: 76px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 10px 0;
+  background: var(--color-surface);
+  border-right: 1px solid var(--color-border);
+  overflow-y: auto;
+}
+
+.editor-rail-modes {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.editor-rail-divider {
+  width: 36px;
+  height: 1px;
+  margin: 6px 0;
+  background: var(--color-border);
+  flex: none;
+}
+
+.editor-rail-spacer {
+  flex: 1;
+}
+
+.rail-btn {
+  width: 62px;
+  padding: 8px 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  border: 1px solid var(--btn-edge, transparent);
+  border-radius: 10px;
+  background: transparent;
+  color: var(--color-text-dim);
+  font: inherit;
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1.2;
+  text-align: center;
+  cursor: pointer;
+  transition:
+    background-color var(--motion-base) var(--ease-out),
+    color var(--motion-base) var(--ease-out),
+    transform var(--motion-base) var(--ease-out);
+}
+
+.rail-btn:hover {
+  color: var(--color-text);
+  background: color-mix(in srgb, var(--color-text) 6%, transparent);
+}
+
+.rail-btn:active {
+  transform: scale(var(--motion-press));
+}
+
+.rail-btn[aria-pressed='true'] {
+  color: var(--color-text);
+}
+
+.rail-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+  pointer-events: none;
+}
+
+/* The current mode's fill slides up and down the rail (useSlideIndicator). */
+.editor-rail-modes .slide-indicator {
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--color-accent) 22%, transparent);
+}
+
+.editor-rail-modes > .rail-btn {
+  position: relative;
+  z-index: auto;
 }
 
 .nav-crumbs {
