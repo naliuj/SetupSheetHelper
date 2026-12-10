@@ -20,7 +20,10 @@
   --color-on-accent: #04203f;
   --color-warning: #f5b544;
   --color-danger: #ff5d6c;
-  --radius: 2px;
+  /* Corners: --radius for controls and rows, --radius-lg for the panels, menus and dialogs that
+     hold them. Setup sheet cells keep their own sharp 2px (see table.data-table below). */
+  --radius: 6px;
+  --radius-lg: 12px;
   /* The most-raised surface — popups and dropdowns. Its own token because "raised" is not the
      same direction in both themes: dark builds up from near-black, so raised means LIGHTER than a
      panel; light tops out at white, so a panel is already the ceiling and the popup has to reach
@@ -62,7 +65,7 @@
   --color-surface-raised: #ffffff;
   --color-shadow: rgba(15, 23, 42, 0.16);
   --color-overlay: rgba(15, 23, 42, 0.32);
-  --radius: 2px;
+  --radius: 6px;
   /* Light mode's --color-bg is near-white, so mixing toward it (like the 32% used in dark mode)
      washes every row color out much lighter/pastel than its picker swatch. Use the color at full
      strength instead so a row's tint actually matches what was picked. */
@@ -82,6 +85,7 @@
    equal specificity, so source order is what decides which --color-border wins. */
 :root[data-contrast='more'] {
   --color-border: var(--color-border-strong);
+  --btn-edge: var(--color-border-strong);
 }
 
 /* 'system' is resolved here rather than in main: Chromium maps the OS switch (System Settings →
@@ -90,6 +94,7 @@
 @media (prefers-contrast: more) {
   :root[data-contrast='system'] {
     --color-border: var(--color-border-strong);
+    --btn-edge: var(--color-border-strong);
   }
 }
 
@@ -207,6 +212,13 @@ table.data-table td select {
   color: var(--color-text);
 }
 
+/* The setup sheet's cells keep square corners for now: rounded fields in a dense grid read as a
+   row of separate pills. */
+table.data-table td input,
+table.data-table td select {
+  border-radius: 2px;
+}
+
 .field-input,
 select,
 input[type='text'],
@@ -244,7 +256,7 @@ input[type='checkbox'] {
   height: 16px;
   flex: none;
   border: 1.5px solid var(--color-border);
-  border-radius: var(--radius);
+  border-radius: 4px;
   background: var(--color-surface);
   cursor: pointer;
   position: relative;
@@ -473,7 +485,7 @@ input[type='checkbox']:disabled {
 .panel {
   background: var(--color-surface);
   border: 1px solid var(--color-border);
-  border-radius: var(--radius);
+  border-radius: var(--radius-lg);
   padding: 16px;
 }
 
@@ -491,7 +503,7 @@ input[type='checkbox']:disabled {
   max-width: 220px;
   background: var(--color-surface);
   border: 1px solid var(--color-border);
-  border-radius: var(--radius);
+  border-radius: var(--radius-lg);
   padding: 0 8px 8px;
 }
 
@@ -548,7 +560,7 @@ input[type='checkbox']:disabled {
 .card {
   background: var(--color-surface-alt);
   border: 1px solid var(--color-border);
-  border-radius: var(--radius);
+  border-radius: var(--radius-lg);
   padding: 14px;
   text-align: left;
   color: var(--color-text);
@@ -654,14 +666,21 @@ input[type='checkbox']:disabled {
   border-radius: var(--radius);
 }
 
+/* Soft rounded: a translucent tint of the text color, so it sits on any surface, and no visible
+   border. The border stays as 1px of transparent (or --btn-edge under Increased contrast) so sizes
+   don't change and pressed states can still color it. */
 .btn {
   padding: 8px 14px;
-  border-radius: var(--radius);
-  border: 1px solid var(--color-border);
-  background: var(--color-surface-alt);
+  border-radius: 8px;
+  border: 1px solid var(--btn-edge, transparent);
+  background: color-mix(in srgb, var(--color-text) 8%, transparent);
   color: var(--color-text);
   font-size: 13px;
-  transition: transform var(--motion-base) var(--ease-out);
+  font-weight: 500;
+  transition:
+    transform var(--motion-base) var(--ease-out),
+    background-color var(--motion-base) var(--ease-out),
+    border-color var(--motion-base) var(--ease-out);
 }
 
 /* Shrinks a touch while held, quick down and a little slower back. The tint is an inset shadow so
@@ -679,8 +698,10 @@ input[type='checkbox']:disabled {
   position: relative;
 }
 
+/* A 1px lift; --motion-lift is 0 under reduced motion. */
 .btn:hover {
-  border-color: var(--color-accent);
+  background: color-mix(in srgb, var(--color-text) 13%, transparent);
+  transform: translateY(calc(var(--motion-lift) / 2));
 }
 
 .btn:disabled,
@@ -694,49 +715,39 @@ input[type='checkbox']:disabled {
 
 .btn.primary {
   background: var(--color-accent);
-  border-color: var(--color-accent);
   color: var(--color-on-accent);
+  box-shadow: 0 1px 2px var(--color-shadow);
+}
+
+.btn.primary:hover {
+  background: color-mix(in srgb, var(--color-accent) 88%, #fff);
 }
 
 /* A row of buttons acting as one switch (the editor's Table | Layout | Patchbay). */
+/* Separate rounded buttons 2px apart, so the sliding fill (8px corners) fits whichever is current. */
 .segmented {
   display: inline-flex;
+  gap: 2px;
 }
 
-/* The buttons overlap by their shared 1px border, so the later one would paint over an earlier
-   one's accent border on hover or focus; lift whichever is highlighted above its neighbors. */
-.segmented .btn {
-  position: relative;
-}
-
-.segmented .btn:hover,
-.segmented .btn:focus-visible,
-.segmented .btn.primary {
-  z-index: 1;
-}
-
+/* No lift inside a switch: the options read as one control. */
 .segmented .btn:hover {
-  z-index: 2;
-}
-
-.segmented .btn:not(:first-of-type) {
-  border-top-left-radius: 0;
-  border-bottom-left-radius: 0;
-  margin-left: -1px;
-}
-
-.segmented .btn:not(:last-of-type) {
-  border-top-right-radius: 0;
-  border-bottom-right-radius: 0;
+  transform: none;
 }
 
 .btn.danger {
   color: var(--color-danger);
+  background: color-mix(in srgb, var(--color-danger) 12%, transparent);
+}
+
+.btn.danger:hover {
+  background: color-mix(in srgb, var(--color-danger) 18%, transparent);
 }
 
 .btn.small {
   padding: 4px 8px;
   font-size: 12px;
+  border-radius: 6px;
 }
 
 .section-title {
@@ -799,7 +810,7 @@ table.data-table td.data-table-text {
 
 .template-nudge {
   border: 1px dashed var(--color-border);
-  border-radius: var(--radius);
+  border-radius: var(--radius-lg);
   padding: 16px;
   display: flex;
   flex-wrap: wrap;
@@ -836,7 +847,7 @@ table.data-table td.data-table-text {
   padding: 12px 14px;
   background: var(--color-surface);
   border: 1px solid var(--color-accent);
-  border-radius: var(--radius);
+  border-radius: var(--radius-lg);
 }
 
 .home-hint > svg {
@@ -929,7 +940,7 @@ table.data-table td.data-table-text {
 .modal {
   background: var(--color-surface);
   border: 1px solid var(--color-border);
-  border-radius: var(--radius);
+  border-radius: var(--radius-lg);
   padding: 20px;
   width: 640px;
   max-width: 90vw;
@@ -954,7 +965,7 @@ table.data-table td.data-table-text {
   gap: 14px;
   background: var(--color-surface);
   border: 1px solid var(--color-border);
-  border-radius: var(--radius);
+  border-radius: var(--radius-lg);
   padding: 10px 14px;
   box-shadow: 0 4px 12px var(--color-shadow);
   z-index: 200;
@@ -1025,7 +1036,7 @@ table.data-table td.data-table-text {
 .picker-menu {
   background: var(--color-surface-raised);
   border: 1px solid var(--color-border);
-  border-radius: var(--radius);
+  border-radius: var(--radius-lg);
   box-shadow: 0 4px 12px var(--color-shadow);
   overflow-y: auto;
   z-index: 1000;
@@ -1340,7 +1351,7 @@ button.picker-menu-row:focus-visible {
 
 .folder-picker {
   border: 1px solid var(--color-border);
-  border-radius: var(--radius);
+  border-radius: var(--radius-lg);
   overflow: hidden;
 }
 
@@ -1550,7 +1561,7 @@ button.picker-menu-row:focus-visible {
 .two-pane {
   display: flex;
   border: 1px solid var(--color-border);
-  border-radius: var(--radius);
+  border-radius: var(--radius-lg);
   overflow: hidden;
   min-height: 220px;
 }
@@ -1574,7 +1585,7 @@ button.picker-menu-row:focus-visible {
 .miller {
   display: flex;
   border: 1px solid var(--color-border);
-  border-radius: var(--radius);
+  border-radius: var(--radius-lg);
   overflow-x: auto;
   min-height: 220px;
 }
@@ -1759,7 +1770,7 @@ button.picker-menu-row:focus-visible {
   position: relative;
   width: 34px;
   height: 20px;
-  border-radius: 3px;
+  border-radius: 999px;
   background: var(--color-border);
   transition: background 150ms var(--ease-out);
 }
@@ -1774,7 +1785,7 @@ button.picker-menu-row:focus-visible {
   left: 2px;
   width: 16px;
   height: 16px;
-  border-radius: 2px;
+  border-radius: 999px;
   background: #fff;
   /* The knob is white and the OFF track is --color-border, which is near-white in light mode:
      1.67:1, so the whole control read as a blank gray pill with no visible knob. The edge is what
@@ -1898,7 +1909,7 @@ input[type='checkbox']:focus-visible {
   margin: 0 0 12px;
   padding: 10px;
   border: 1px solid var(--color-border);
-  border-radius: var(--radius);
+  border-radius: var(--radius-lg);
   background: var(--color-surface-alt);
 }
 
@@ -1976,7 +1987,7 @@ input[type='checkbox']:focus-visible {
   margin: 0 0 12px;
   padding: 10px;
   border: 1px solid var(--color-border);
-  border-radius: var(--radius);
+  border-radius: var(--radius-lg);
   background: var(--color-surface-alt);
 }
 
@@ -2027,7 +2038,7 @@ input[type='checkbox']:focus-visible {
   margin-bottom: 12px;
   padding: 10px;
   border: 1px solid var(--color-accent);
-  border-radius: var(--radius);
+  border-radius: var(--radius-lg);
   background: color-mix(in srgb, var(--color-accent) 12%, var(--color-surface));
   font-size: 13px;
 }
@@ -2082,7 +2093,7 @@ input[type='checkbox']:focus-visible {
   display: block;
   box-sizing: border-box;
   border: none;
-  border-radius: 2px;
+  border-radius: var(--radius);
   outline: 2px solid #00a1ff;
   outline-offset: 0;
   resize: none;
@@ -2258,7 +2269,7 @@ input[type='checkbox']:focus-visible {
 
 .spreadsheet-import-review {
   border: 1px solid var(--color-border);
-  border-radius: var(--radius);
+  border-radius: var(--radius-lg);
   max-height: 340px;
   overflow: auto;
 }
@@ -2310,7 +2321,7 @@ input[type='checkbox']:focus-visible {
   margin-top: 12px;
   padding: 22px 16px;
   border: 1.5px dashed var(--color-border-strong);
-  border-radius: var(--radius);
+  border-radius: var(--radius-lg);
   background: var(--color-surface-alt);
   font-size: 13px;
   text-align: center;
@@ -2332,7 +2343,7 @@ input[type='checkbox']:focus-visible {
   justify-content: center;
   gap: 8px;
   border: 2px dashed var(--color-accent);
-  border-radius: var(--radius);
+  border-radius: var(--radius-lg);
   background: color-mix(in srgb, var(--color-surface) 88%, var(--color-accent));
   color: var(--color-accent);
   font-size: 15px;
@@ -2486,7 +2497,7 @@ input[type='checkbox']:focus-visible {
   gap: 10px;
   padding: 4px 8px;
   border: 1px solid var(--color-border);
-  border-radius: var(--radius);
+  border-radius: var(--radius-lg);
   background: var(--color-surface-raised);
 }
 
@@ -2690,7 +2701,7 @@ table.data-table td.band-new-source input {
 }
 .band-change-summary {
   border: 1px solid var(--color-warning);
-  border-radius: var(--radius);
+  border-radius: var(--radius-lg);
   background: var(--band-changed-bg);
   color: var(--color-text);
   font-size: 12px;
@@ -2774,7 +2785,7 @@ table.data-table td.band-new-source input {
   min-height: 0;
   overflow-y: auto;
   border: 1px solid var(--color-border);
-  border-radius: var(--radius);
+  border-radius: var(--radius-lg);
   background: var(--color-bg);
 }
 
@@ -2950,6 +2961,7 @@ table.data-table td.band-new-source input {
   position: relative;
   z-index: auto;
   background: transparent;
+  box-shadow: none;
   transition:
     transform var(--motion-base) var(--ease-out),
     color 180ms var(--ease-out);
@@ -2961,7 +2973,7 @@ table.data-table td.band-new-source input {
   inset: -1px;
   z-index: -1;
   border-radius: inherit;
-  background: var(--color-surface-alt);
+  background: color-mix(in srgb, var(--color-text) 8%, transparent);
   transition: opacity 180ms var(--ease-out);
 }
 
@@ -3009,6 +3021,10 @@ table.data-table td.band-new-source input {
    draws no fill of its own, hovered or not, and the indicator takes the items' rounder corners. */
 .settings-nav.slide-group .settings-nav-item.active {
   background: transparent;
+}
+
+.segmented .slide-indicator {
+  border-radius: 8px;
 }
 
 .settings-nav .slide-indicator {
