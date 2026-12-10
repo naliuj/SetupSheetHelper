@@ -25,7 +25,8 @@
     "typecheck:node": "tsc --noEmit -p tsconfig.node.json",
     "typecheck:web": "tsc --noEmit -p tsconfig.web.json",
     "typecheck": "npm run typecheck:node && npm run typecheck:web",
-    "check:patchpoints": "node --experimental-strip-types scripts/check_patch_points.mjs"
+    "check:patchpoints": "node --experimental-strip-types scripts/check_patch_points.mjs",
+    "check:theme": "node --experimental-strip-types scripts/check_theme_contrast.mjs"
   },
   "dependencies": {
     "@dnd-kit/core": "^6.3.1",

@@ -1,5 +1,5 @@
 import { useEffect } from 'react'
-import { useThemeStore } from '@renderer/state/themeStore'
+import { applyThemeToDocument, useThemeStore } from '@renderer/state/themeStore'
 
 /** Keeps this window's theme in step with every other one.
  *
@@ -19,7 +19,7 @@ export function useThemeSync(): void {
         // variable — useThemeColor, for the Konva canvas — would otherwise run before this
         // component's effect and read the OLD palette. Writing it in the callback means the DOM is
         // already correct before any render caused by this change, at any depth.
-        document.documentElement.dataset.theme = state.resolved
+        applyThemeToDocument(state)
         useThemeStore.setState(state)
       }),
     []

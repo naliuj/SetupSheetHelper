@@ -25,6 +25,7 @@ import type { ImportFeedback } from './ImportExportTab'
 import SetupExportPage from './SetupExportPage'
 import SetupImportPage from './SetupImportPage'
 import FeedbackForm from './FeedbackForm'
+import ThemeStyleEditor from './ThemeStyleEditor'
 import AccessibilityEditor from './AccessibilityEditor'
 import NoteTemplatesEditor from './NoteTemplatesEditor'
 import ManagePresetsModal from '../PresetManager/ManagePresetsModal'
@@ -474,6 +475,8 @@ export default function SettingsPage(): JSX.Element {
                 {/* Only Follow OS leaves any doubt about what you'll actually get, so only it says. */}
                 {themePreference === 'system' && ` Currently ${resolvedTheme === 'dark' ? 'dark' : 'light'}.`}
               </p>
+
+              <ThemeStyleEditor />
             </div>
           )}
 

@@ -25,7 +25,7 @@ import type {
   SavePatchbayCablesResult
 } from './patchbay'
 import type { ExportColumnOverrides, SetupColumnKey } from '../constants/setupColumns'
-import type { ResolvedTheme, ThemePreference } from '../constants/theme'
+import type { ResolvedTheme, ThemePreference, ThemeStyle, ThemeStyleUpdate } from '../constants/theme'
 import type { ContrastPreference, MotionPreference } from '../constants/accessibility'
 import type { HapticPattern } from '../constants/haptics'
 import type {
@@ -176,7 +176,9 @@ export const IPC = {
     /** Deliberately NOT settings.set — main has to broadcast the change to every window, and the
      *  generic setter gives it no hook to do that from. That omission is why the pop-out Layout
      *  window used to keep the old theme until it was reopened. */
-    set: 'theme:set'
+    set: 'theme:set',
+    /** Accent, corners and tint — same broadcast as `set`. */
+    setStyle: 'theme:setStyle'
   },
   accessibility: {
     /** Not settings.set, for the same reason as theme.set: every window has to agree, and only
@@ -820,7 +822,7 @@ export const PATCHBAY_CHANGED_CHANNEL = 'patchbay:changed'
  *  createRoot. */
 export const THEME_SYNC_CHANNEL = 'theme:getSync'
 
-export interface ThemeStateMessage {
+export interface ThemeStateMessage extends ThemeStyle {
   preference: ThemePreference
   /** What data-theme should be set to — 'system' already resolved against the OS. */
   resolved: ResolvedTheme
@@ -1055,6 +1057,7 @@ export interface RendererApi {
      *  on <html> before React paints — see THEME_SYNC_CHANNEL for why nothing async will do. */
     getSync(): ThemeStateMessage
     set(preference: ThemePreference): Promise<void>
+    setStyle(style: ThemeStyleUpdate): Promise<void>
     /** Fires when the user changes the preference in ANY window, and when the OS appearance
      *  changes under a 'system' preference. Returns an unsubscribe. */
     onChanged(callback: (state: ThemeStateMessage) => void): () => void

@@ -3,7 +3,7 @@ import ReactDOM from 'react-dom/client'
 import App from './App'
 import LayoutWindowApp from './LayoutWindowApp'
 import ErrorBoundary from './components/ErrorBoundary'
-import { useThemeStore } from './state/themeStore'
+import { applyThemeToDocument, useThemeStore } from './state/themeStore'
 import { useA11yPrefsStore } from './state/a11yPrefsStore'
 import { installButtonRipple } from './utils/motion'
 import './styles/global.css'
@@ -14,7 +14,7 @@ import './styles/global.css'
 // light-mode user saw a dark frame on every launch. Reading it here costs one IPC hop against an
 // already-open database and puts the attribute on <html> before React renders anything.
 const bootstrapTheme = window.api.theme.getSync()
-document.documentElement.dataset.theme = bootstrapTheme.resolved
+applyThemeToDocument(bootstrapTheme)
 useThemeStore.setState(bootstrapTheme)
 
 // Same bootstrap, same reason: an increased-contrast user would otherwise get one frame of faint

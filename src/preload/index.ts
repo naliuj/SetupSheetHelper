@@ -206,6 +206,7 @@ const api: RendererApi = {
     // already-open handle, once per window. See THEME_SYNC_CHANNEL.
     getSync: () => ipcRenderer.sendSync(THEME_SYNC_CHANNEL) as ThemeStateMessage,
     set: (preference) => ipcRenderer.invoke(IPC.theme.set, preference),
+    setStyle: (style) => ipcRenderer.invoke(IPC.theme.setStyle, style),
     onChanged: (callback) => {
       const listener = (_event: unknown, state: ThemeStateMessage): void => callback(state)
       ipcRenderer.on(THEME_CHANGED_CHANNEL, listener)
