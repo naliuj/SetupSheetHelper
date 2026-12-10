@@ -10,6 +10,7 @@ import HomeSection, { type HomeEntry } from '@renderer/components/home/HomeSecti
 import NewSetupModal, { type NewSetupDetails } from '@renderer/components/NewSetupModal'
 import ManageItemsModal, { type ManagedItem } from '@renderer/components/ManageItemsModal'
 import StudioPickerModal from '@renderer/components/StudioPickerModal'
+import LibraryHome from '@renderer/components/home/LibraryHome'
 
 type CustomStudioItem = { kind: 'studio'; data: Studio } | { kind: 'template'; data: Setup }
 
@@ -27,6 +28,7 @@ export default function Home(): JSX.Element {
   const homeHintPending = useBerkleeFeaturesStore((s) => s.homeHintPending)
   const setHomeHintPending = useBerkleeFeaturesStore((s) => s.setHomeHintPending)
   const homeLayout = useHomeLayoutStore((s) => s.layout)
+  const homeStyle = useHomeLayoutStore((s) => s.style)
 
   const [customStudios, setCustomStudios] = useState<Studio[]>([])
   const [customTemplates, setCustomTemplates] = useState<Setup[]>([])
@@ -38,6 +40,8 @@ export default function Home(): JSX.Element {
   const [selectedSetupFolderId, setSelectedSetupFolderId] = useState<number | null>(null)
   const [savedSetups, setSavedSetups] = useState<Setup[]>([])
   const [buildingIdByStudio, setBuildingIdByStudio] = useState<Map<number, number | null>>(new Map())
+  // Filled alongside buildingIdByStudio, for the Library's Studio column.
+  const [studioNameById, setStudioNameById] = useState<Map<number, string>>(new Map())
   const [pendingSelection, setPendingSelection] = useState<PendingStudioSelection | null>(null)
   const [duplicateOf, setDuplicateOf] = useState<Setup | null>(null)
   const [berkleeBuildings, setBerkleeBuildings] = useState<Building[]>([])
@@ -69,6 +73,13 @@ export default function Home(): JSX.Element {
         }
         return next
       })
+      setStudioNameById((prev) => {
+        const next = new Map(prev)
+        for (const studio of fetchedStudios) {
+          if (studio) next.set(studio.id, studio.name)
+        }
+        return next
+      })
     })
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [savedSetups])
@@ -93,6 +104,13 @@ export default function Home(): JSX.Element {
       cancelled = true
     }
   }, [berkleeFeaturesEnabled])
+
+  function studioLabel(setup: Setup): string {
+    const name = studioNameById.get(setup.studioId) ?? ''
+    const buildingId = buildingIdByStudio.get(setup.studioId)
+    const building = buildingId != null ? berkleeBuildings.find((b) => b.id === buildingId) : undefined
+    return building ? `${name} · ${building.name}` : name
+  }
 
   async function startQuickSetup(): Promise<void> {
     const studio = await window.api.studios.createTemporary()
@@ -354,86 +372,68 @@ export default function Home(): JSX.Element {
     .filter((e): e is HomeEntry => e != null)
     .slice(0, 3)
 
-  return (
-    <div className="page">
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
-        <h2 style={{ margin: 0 }}>Setup Sheet Helper</h2>
-        <button className="btn primary" onClick={() => setPickerOpen(true)}>
-          + New setup
-        </button>
+  const hint = berkleeFeaturesEnabled && homeHintPending && (
+    <div className="home-hint" role="status">
+      <Info size={16} aria-hidden="true" />
+      <div>
+        <div className="template-nudge-title">Berklee studios are loaded</div>
+        <div className="template-nudge-subtitle">
+          To start a setup, click New setup and pick the studio you&apos;re working in, or open the Berklee
+          folder below. Your setup starts with that room&apos;s gear.
+        </div>
       </div>
+      <button className="btn small" onClick={() => setHomeHintPending(false)}>
+        Got it
+      </button>
+    </div>
+  )
 
-      {berkleeFeaturesEnabled && homeHintPending && (
-        <div className="home-hint" role="status">
-          <Info size={16} aria-hidden="true" />
+  const studiosSection = (
+    <HomeSection
+      title="Start a new setup: pick a studio"
+      layout={homeLayout}
+      folders={[...berkleeFolders, ...studioFolders]}
+      entries={[...templateEntries, ...berkleeStudioEntries]}
+      selectedFolderId={selectedCustomFolderId}
+      onSelectFolder={setSelectedCustomFolderId}
+      emptyMessage={
+        <div className="template-nudge">
           <div>
-            <div className="template-nudge-title">Berklee studios are loaded</div>
+            <div className="template-nudge-title">Set up your studio once, reuse it every session</div>
             <div className="template-nudge-subtitle">
-              To start a setup, click New setup and pick the studio you&apos;re working in, or open the Berklee
-              folder below. Your setup starts with that room&apos;s gear.
+              Add your rooms, mics, and outboard gear — then every new setup starts pre-filled instead of from
+              scratch.
             </div>
           </div>
-          <button className="btn small" onClick={() => setHomeHintPending(false)}>
-            Got it
+          <button className="btn primary" onClick={() => goToStudioSetup(null)}>
+            + New studio
           </button>
         </div>
-      )}
-
-      <HomeSection
-        title="Start a new setup: pick a studio"
-        layout={homeLayout}
-        folders={[...berkleeFolders, ...studioFolders]}
-        entries={[...templateEntries, ...berkleeStudioEntries]}
-        selectedFolderId={selectedCustomFolderId}
-        onSelectFolder={setSelectedCustomFolderId}
-        emptyMessage={
-          <div className="template-nudge">
-            <div>
-              <div className="template-nudge-title">Set up your studio once, reuse it every session</div>
-              <div className="template-nudge-subtitle">
-                Add your rooms, mics, and outboard gear — then every new setup starts pre-filled instead of from
-                scratch.
-              </div>
-            </div>
-            <button className="btn primary" onClick={() => goToStudioSetup(null)}>
-              + New studio
-            </button>
-          </div>
-        }
-        headerAction={
-          <div style={{ display: 'flex', gap: 8 }}>
-            <button className="btn small" onClick={() => goToStudioSetup(null)}>
-              Add your own studio
-            </button>
-            <button className="btn small" onClick={() => setManageMode('studios')}>
-              Manage studios
-            </button>
-          </div>
-        }
-      />
-
-      <div className="quick-setup-row">
-        <span>Don&apos;t need a studio right now?</span>
-        <button className="link-button" onClick={startQuickSetup}>
-          Start a quick setup →
-        </button>
-      </div>
-
-      <HomeSection
-        title="Saved Setups"
-        layout={homeLayout}
-        folders={setupFolders}
-        entries={setupEntries}
-        selectedFolderId={selectedSetupFolderId}
-        onSelectFolder={setSelectedSetupFolderId}
-        emptyMessage="No saved setups in this folder yet."
-        headerAction={
-          <button className="btn small" onClick={() => setManageMode('setups')}>
-            Manage setups
+      }
+      headerAction={
+        <div style={{ display: 'flex', gap: 8 }}>
+          <button className="btn small" onClick={() => goToStudioSetup(null)}>
+            Add your own studio
           </button>
-        }
-      />
+          <button className="btn small" onClick={() => setManageMode('studios')}>
+            Manage studios
+          </button>
+        </div>
+      }
+    />
+  )
 
+  const quickSetupRow = (
+    <div className="quick-setup-row">
+      <span>Don&apos;t need a studio right now?</span>
+      <button className="link-button" onClick={startQuickSetup}>
+        Start a quick setup →
+      </button>
+    </div>
+  )
+
+  const modals = (
+    <>
       {pickerOpen && (
         <StudioPickerModal recent={recentEntries} groups={pickerGroups} onClose={() => setPickerOpen(false)} />
       )}
@@ -496,6 +496,63 @@ export default function Home(): JSX.Element {
           onCreate={handleDuplicateCreate}
         />
       )}
+    </>
+  )
+
+  if (homeStyle === 'library') {
+    return (
+      <>
+        <LibraryHome
+          setups={savedSetups}
+          setupFolders={setupFolders}
+          studioLabel={studioLabel}
+          studioEntries={[...berkleeStudioEntries, ...templateEntries]}
+          studioFolders={[...berkleeFolders, ...studioFolders]}
+          recentStudioEntries={recentEntries}
+          hint={hint}
+          onOpenSetup={openSavedSetup}
+          onNewSetup={() => setPickerOpen(true)}
+          onManageSetups={() => setManageMode('setups')}
+          onAddStudio={() => goToStudioSetup(null)}
+          onManageStudios={() => setManageMode('studios')}
+          onQuickSetup={startQuickSetup}
+        />
+        {modals}
+      </>
+    )
+  }
+
+  return (
+    <div className="page">
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
+        <h2 style={{ margin: 0 }}>Setup Sheet Helper</h2>
+        <button className="btn primary" onClick={() => setPickerOpen(true)}>
+          + New setup
+        </button>
+      </div>
+
+      {hint}
+
+      {studiosSection}
+
+      {quickSetupRow}
+
+      <HomeSection
+        title="Saved Setups"
+        layout={homeLayout}
+        folders={setupFolders}
+        entries={setupEntries}
+        selectedFolderId={selectedSetupFolderId}
+        onSelectFolder={setSelectedSetupFolderId}
+        emptyMessage="No saved setups in this folder yet."
+        headerAction={
+          <button className="btn small" onClick={() => setManageMode('setups')}>
+            Manage setups
+          </button>
+        }
+      />
+
+      {modals}
     </div>
   )
 }

@@ -7,7 +7,7 @@ import { useBerkleeFeaturesStore } from '@renderer/state/berkleeFeaturesStore'
 import { useColumnPrefsStore } from '@renderer/state/columnPrefsStore'
 import { useHomeLayoutStore } from '@renderer/state/homeLayoutStore'
 import { THEME_PREFERENCES } from '@shared/constants/theme'
-import { HOME_LAYOUTS } from '@shared/constants/homeLayout'
+import { HOME_LAYOUTS, HOME_STYLES } from '@shared/constants/homeLayout'
 import { EDITOR_TOOLBAR_LAYOUTS } from '@shared/constants/editorToolbarLayout'
 import { useEditorToolbarStore } from '@renderer/state/editorToolbarStore'
 import ColumnOrderList from '@renderer/components/ColumnOrderList'
@@ -83,6 +83,8 @@ export default function SettingsPage(): JSX.Element {
   const setDefaultOrder = useColumnPrefsStore((s) => s.setDefaultOrder)
   const homeLayout = useHomeLayoutStore((s) => s.layout)
   const setHomeLayout = useHomeLayoutStore((s) => s.setLayout)
+  const homeStyle = useHomeLayoutStore((s) => s.style)
+  const setHomeStyle = useHomeLayoutStore((s) => s.setStyle)
   const editorToolbarLayout = useEditorToolbarStore((s) => s.layout)
   const setEditorToolbarLayout = useEditorToolbarStore((s) => s.setLayout)
   // Read, not consumed, while rendering: clearing it is a store write, and a write during render
@@ -280,33 +282,62 @@ export default function SettingsPage(): JSX.Element {
               </div>
 
               <div style={{ marginTop: 20 }}>
-                {/* role=group rather than a <label>: a label before a row of buttons points at nothing,
-                    so a screen reader would announce four unexplained buttons. Same pattern as the
-                    Accessibility tab's contrast picker. */}
-                <div id="home-layout-label" style={{ marginBottom: 6 }}>
-                  Home screen layout
+                <div id="home-style-label" style={{ marginBottom: 6 }}>
+                  Home page
                 </div>
                 <div
                   className="inline-form"
                   style={{ marginTop: 0, flexWrap: 'wrap' }}
                   role="group"
-                  aria-labelledby="home-layout-label"
+                  aria-labelledby="home-style-label"
                 >
-                  {HOME_LAYOUTS.map((l) => (
+                  {HOME_STYLES.map((h) => (
                     <button
-                      key={l.id}
-                      className={homeLayout === l.id ? 'btn primary' : 'btn'}
-                      aria-pressed={homeLayout === l.id}
-                      onClick={() => setHomeLayout(l.id)}
+                      key={h.id}
+                      className={homeStyle === h.id ? 'btn primary' : 'btn'}
+                      aria-pressed={homeStyle === h.id}
+                      onClick={() => setHomeStyle(h.id)}
                     >
-                      {l.label}
+                      {h.label}
                     </button>
                   ))}
                 </div>
                 <p className="card-sub" style={{ marginTop: 4 }}>
-                  {HOME_LAYOUTS.find((l) => l.id === homeLayout)?.description}
+                  {HOME_STYLES.find((h) => h.id === homeStyle)?.description}
                 </p>
               </div>
+
+              {/* The Library home has its own list layout, so this only shapes the Classic page. */}
+              {homeStyle === 'classic' && (
+                <div style={{ marginTop: 20 }}>
+                  {/* role=group rather than a <label>: a label before a row of buttons points at nothing,
+                      so a screen reader would announce four unexplained buttons. Same pattern as the
+                      Accessibility tab's contrast picker. */}
+                  <div id="home-layout-label" style={{ marginBottom: 6 }}>
+                    Home screen layout
+                  </div>
+                  <div
+                    className="inline-form"
+                    style={{ marginTop: 0, flexWrap: 'wrap' }}
+                    role="group"
+                    aria-labelledby="home-layout-label"
+                  >
+                    {HOME_LAYOUTS.map((l) => (
+                      <button
+                        key={l.id}
+                        className={homeLayout === l.id ? 'btn primary' : 'btn'}
+                        aria-pressed={homeLayout === l.id}
+                        onClick={() => setHomeLayout(l.id)}
+                      >
+                        {l.label}
+                      </button>
+                    ))}
+                  </div>
+                  <p className="card-sub" style={{ marginTop: 4 }}>
+                    {HOME_LAYOUTS.find((l) => l.id === homeLayout)?.description}
+                  </p>
+                </div>
+              )}
 
               <div style={{ marginTop: 20 }}>
                 <div id="editor-toolbar-label" style={{ marginBottom: 6 }}>

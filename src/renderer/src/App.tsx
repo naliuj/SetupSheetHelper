@@ -30,6 +30,7 @@ export default function App(): JSX.Element {
   useA11ySync()
 
   const view = useNavigationStore((s) => s.view)
+  const homeStyle = useHomeLayoutStore((s) => s.style)
   const goToHome = useNavigationStore((s) => s.goToHome)
   const goToSettings = useNavigationStore((s) => s.goToSettings)
   const onboardingPromptOpen = useBerkleeFeaturesStore((s) => s.onboardingPromptOpen)
@@ -146,8 +147,9 @@ export default function App(): JSX.Element {
 
   return (
     <div className="app-shell">
-      {/* The editor's own rail, or its crumb row in the header layout, carries Home and Settings. */}
-      {view !== 'setup' && (
+      {/* The editor's own rail (or its crumb row in the header layout) and the Library home's rail
+          carry Home and Settings. */}
+      {view !== 'setup' && !(view === 'home' && homeStyle === 'library') && (
         <div className="top-bar">
           <img src={appIcon} alt="" className="top-bar-icon" />
           <h1>Setup Sheet Helper</h1>

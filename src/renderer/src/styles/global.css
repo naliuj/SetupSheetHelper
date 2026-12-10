@@ -706,6 +706,248 @@ input[type='checkbox']:disabled {
   z-index: auto;
 }
 
+/* Library home page: app rail, folder sidebar, setup list (components/home/LibraryHome.tsx). */
+.library-shell {
+  flex: 1;
+  display: flex;
+  min-height: 0;
+}
+
+.library-body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.library-body > .home-hint {
+  margin: 14px 24px 0;
+}
+
+.library-panes {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+}
+
+.library-sidebar-section {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.library-sidebar {
+  flex: none;
+  width: 220px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 14px 10px;
+  border-right: 1px solid var(--color-border);
+  overflow-y: auto;
+}
+
+.library-sidebar-heading {
+  padding: 14px 10px 6px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--color-text-dim);
+}
+
+.library-sidebar-section:first-child .library-sidebar-heading {
+  padding-top: 0;
+}
+
+.library-sidebar-footer {
+  margin-top: auto;
+  padding: 12px 6px 0;
+}
+
+.library-nav {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  padding: 7px 10px;
+  border: 1px solid var(--btn-edge, transparent);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--color-text);
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color var(--motion-base) var(--ease-out);
+}
+
+.library-nav:hover {
+  background: color-mix(in srgb, var(--color-text) 6%, transparent);
+}
+
+.library-nav[aria-pressed='true'] {
+  background: color-mix(in srgb, var(--color-accent) 22%, transparent);
+}
+
+.library-nav svg {
+  flex: none;
+  color: var(--color-text-dim);
+}
+
+.library-nav-label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.library-nav-count {
+  font-size: 11px;
+  color: var(--color-text-dim);
+}
+
+.library-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 18px 24px;
+}
+
+.library-head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.library-head h2 {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 650;
+}
+
+.library-search {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 10px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  background: var(--color-bg);
+  color: var(--color-text-dim);
+}
+
+.library-search input {
+  width: 200px;
+  border: none;
+  background: transparent;
+  padding: 7px 0;
+}
+
+.library-search input:focus-visible {
+  outline: none;
+}
+
+.library-search:focus-within {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
+
+.library-cols,
+.library-row,
+.library-row-wrap {
+  display: grid;
+  gap: 12px;
+  align-items: center;
+}
+
+.library-setup-cols {
+  grid-template-columns: minmax(0, 2.2fr) minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 1.2fr) minmax(0, 1.2fr);
+}
+
+.library-studio-cols {
+  grid-template-columns: minmax(0, 2.2fr) minmax(0, 1fr) minmax(0, 1.6fr) 120px;
+}
+
+/* A studio row: one button across the first three columns, then its own Edit inventory button. */
+.library-row-wrap {
+  padding-right: 12px;
+}
+
+.library-row-wrap > .btn {
+  justify-self: end;
+}
+
+.library-studio-main {
+  grid-column: 1 / 4;
+  grid-template-columns: subgrid;
+}
+
+.library-cols {
+  padding: 0 12px 6px;
+  border-bottom: 1px solid var(--color-border);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--color-text-dim);
+}
+
+.library-list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.library-row {
+  width: 100%;
+  padding: 9px 12px;
+  border: 1px solid var(--btn-edge, transparent);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--color-text-dim);
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color var(--motion-base) var(--ease-out);
+}
+
+.library-row:hover {
+  background: color-mix(in srgb, var(--color-text) 6%, transparent);
+}
+
+.library-row > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.library-row-name {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+  color: var(--color-text);
+}
+
+.library-row-name svg {
+  flex: none;
+  color: var(--color-text-dim);
+}
+
+.library-empty {
+  margin: 16px 12px;
+  color: var(--color-text-dim);
+}
+
 .nav-crumbs {
   font-size: 13px;
   color: var(--color-text-dim);
