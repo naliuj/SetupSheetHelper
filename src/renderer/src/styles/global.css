@@ -20,7 +20,15 @@
   --color-on-accent: #04203f;
   --color-warning: #f5b544;
   --color-danger: #ff5d6c;
-  --radius: 2px;
+  /* One color per kind of home-screen item (studio, gear list, setup). Never the only cue: each
+     kind also has its own icon and a text label. */
+  --kind-studio: #35c2b0;
+  --kind-template: #b197fc;
+  --kind-setup: #3d9bff;
+  /* Corners: --radius for controls and rows, --radius-lg for the panels, menus and dialogs that
+     hold them. Setup sheet cells keep their own sharp 2px (see table.data-table below). */
+  --radius: 6px;
+  --radius-lg: 12px;
   /* The most-raised surface — popups and dropdowns. Its own token because "raised" is not the
      same direction in both themes: dark builds up from near-black, so raised means LIGHTER than a
      panel; light tops out at white, so a panel is already the ceiling and the popup has to reach
@@ -59,10 +67,14 @@
   --color-on-accent: #ffffff;
   --color-warning: #8f5a00;
   --color-danger: #bd2a41;
+  /* Darker so the 10px type labels clear 4.5:1 on white and on surface-alt. */
+  --kind-studio: #0b7468;
+  --kind-template: #6b3fd1;
+  --kind-setup: #1a5fc4;
   --color-surface-raised: #ffffff;
   --color-shadow: rgba(15, 23, 42, 0.16);
   --color-overlay: rgba(15, 23, 42, 0.32);
-  --radius: 2px;
+  --radius: 6px;
   /* Light mode's --color-bg is near-white, so mixing toward it (like the 32% used in dark mode)
      washes every row color out much lighter/pastel than its picker swatch. Use the color at full
      strength instead so a row's tint actually matches what was picked. */
@@ -82,6 +94,7 @@
    equal specificity, so source order is what decides which --color-border wins. */
 :root[data-contrast='more'] {
   --color-border: var(--color-border-strong);
+  --btn-edge: var(--color-border-strong);
 }
 
 /* 'system' is resolved here rather than in main: Chromium maps the OS switch (System Settings →
@@ -90,6 +103,7 @@
 @media (prefers-contrast: more) {
   :root[data-contrast='system'] {
     --color-border: var(--color-border-strong);
+    --btn-edge: var(--color-border-strong);
   }
 }
 
@@ -207,6 +221,13 @@ table.data-table td select {
   color: var(--color-text);
 }
 
+/* The setup sheet's cells keep square corners for now: rounded fields in a dense grid read as a
+   row of separate pills. */
+table.data-table td input,
+table.data-table td select {
+  border-radius: 2px;
+}
+
 .field-input,
 select,
 input[type='text'],
@@ -244,7 +265,7 @@ input[type='checkbox'] {
   height: 16px;
   flex: none;
   border: 1.5px solid var(--color-border);
-  border-radius: var(--radius);
+  border-radius: 4px;
   background: var(--color-surface);
   cursor: pointer;
   position: relative;
@@ -338,7 +359,8 @@ input[type='checkbox']:disabled {
    the whole table dropped while it showed and jumped back up once the save landed: a click aimed
    at a cell in that moment hit the row next to it. Kept on one line: where there's no room it
    shortens to an ellipsis instead of pushing the buttons further off the toolbar. */
-.top-bar .toolbar-status {
+.top-bar .toolbar-status,
+.setup-header .toolbar-status {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -363,6 +385,7 @@ input[type='checkbox']:disabled {
 }
 
 .setup-toolbar-fields {
+  gap: 4px;
   /* Takes the free room first, up to its full width; whatever is left goes to the status slot. */
   flex: 1000 1 0;
   min-width: min-content;
@@ -379,14 +402,15 @@ input[type='checkbox']:disabled {
   flex: 2 1 auto;
 }
 
-.setup-toolbar-fields .setup-meta-input:not([type='date']) {
+.setup-toolbar-fields .setup-detail:not(.setup-detail-date):not(.setup-detail-button) {
   width: 100%;
-  min-width: 72px;
-  max-width: 120px;
+  min-width: 96px;
+  max-width: 160px;
   flex: 1 1 auto;
 }
 
-.setup-toolbar-fields .setup-meta-input[type='date'] {
+.setup-toolbar-fields .setup-detail-date,
+.setup-toolbar-fields .setup-detail-button {
   flex-shrink: 0;
 }
 
@@ -437,17 +461,258 @@ input[type='checkbox']:disabled {
   border-color: var(--color-border);
 }
 
-/* Setup Editor toolbar's date/engineer/artist fields — previously an identical inline style
-   object repeated three times. Also self-contained for the same specificity reason as
-   .setup-name-input above (a bare <input> with no type/class would otherwise be caught by the
-   generic themed-input rule at a higher specificity than a second class could override). */
-.setup-meta-input {
+/* Setup Editor toolbar's date/engineer/artist fields and the Notes button: an icon and a borderless
+   field that reads as text, with the same hover border as the name as its editable hint. The input
+   is self-contained for the same specificity reason as .setup-name-input above (a bare <input>
+   with no type/class would otherwise be caught by the generic themed-input rule). */
+.setup-detail {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 4px 0 8px;
+  border: 1px solid transparent;
   border-radius: var(--radius);
-  border: 1px solid var(--color-border);
-  background: var(--color-bg);
+  background: transparent;
+  color: var(--color-text-dim);
+  font: inherit;
+  font-size: 13px;
+}
+
+.setup-detail:hover {
+  border-color: var(--color-border);
+}
+
+.setup-detail-button {
+  padding: 5px 8px;
+  cursor: pointer;
   color: var(--color-text);
-  padding: 4px 6px;
-  width: 120px;
+}
+
+.setup-meta-input {
+  border: 0;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--color-text);
+  padding: 4px 2px;
+  width: 100%;
+  min-width: 0;
+  font-size: 13px;
+}
+
+.setup-meta-input::placeholder {
+  color: var(--color-text-dim);
+}
+
+/* The header layout (Settings → General → Editor toolbar): the setup's name as a title with its
+   session details under it and its actions to the right, then the mode tabs. Its crumb row above
+   stands in for the app bar (see App.tsx). */
+.editor-crumbs {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 16px;
+}
+
+.editor-crumbs .spacer,
+.mode-tabs-row .spacer {
+  flex: 1;
+}
+
+.setup-header {
+  padding: 10px 16px 0;
+  background: var(--color-surface);
+  border-top: 1px solid var(--color-border);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.setup-header-top {
+  display: flex;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+}
+
+.setup-header-title {
+  flex: 1000 1 360px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.setup-title-input {
+  width: 100%;
+  max-width: 560px;
+  margin-left: -6px;
+  font-size: 22px;
+  font-weight: 650;
+}
+
+.setup-header .setup-toolbar-actions {
+  padding-bottom: 6px;
+}
+
+.setup-details {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  margin-left: -8px;
+}
+
+.setup-details .setup-detail:not(.setup-detail-date):not(.setup-detail-button) {
+  width: 11em;
+}
+
+.mode-tabs-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.mode-tabs {
+  display: flex;
+  gap: 18px;
+}
+
+.mode-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 10px 2px;
+  border: 0;
+  background: transparent;
+  color: var(--color-text-dim);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: color var(--motion-base) var(--ease-out);
+}
+
+.mode-tab:hover,
+.mode-tab[aria-pressed='true'] {
+  color: var(--color-text);
+}
+
+.mode-tab:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+  pointer-events: none;
+}
+
+.mode-tabs > .mode-tab {
+  position: relative;
+  z-index: auto;
+}
+
+/* The current tab's underline slides between tabs (useSlideIndicator): the indicator is the tab's
+   own box, drawing only its bottom edge. */
+.mode-tabs .slide-indicator {
+  border-radius: 0;
+  background: transparent;
+  box-shadow: inset 0 -2px 0 var(--color-accent);
+}
+
+/* The Setup Editor's frame: a rail of modes and app navigation down the left, the setup's own bar
+   and the mode's content to its right. In Split View each pane has its own. */
+.editor-shell {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+
+.editor-main {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+}
+
+.editor-rail {
+  flex: none;
+  width: 76px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 10px 0;
+  background: var(--color-surface);
+  border-right: 1px solid var(--color-border);
+  overflow-y: auto;
+}
+
+.editor-rail-modes {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.editor-rail-divider {
+  width: 36px;
+  height: 1px;
+  margin: 6px 0;
+  background: var(--color-border);
+  flex: none;
+}
+
+.editor-rail-spacer {
+  flex: 1;
+}
+
+.rail-btn {
+  width: 62px;
+  padding: 8px 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  border: 1px solid var(--btn-edge, transparent);
+  border-radius: 10px;
+  background: transparent;
+  color: var(--color-text-dim);
+  font: inherit;
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1.2;
+  text-align: center;
+  cursor: pointer;
+  transition:
+    background-color var(--motion-base) var(--ease-out),
+    color var(--motion-base) var(--ease-out),
+    transform var(--motion-base) var(--ease-out);
+}
+
+.rail-btn:hover {
+  color: var(--color-text);
+  background: color-mix(in srgb, var(--color-text) 6%, transparent);
+}
+
+.rail-btn:active {
+  transform: scale(var(--motion-press));
+}
+
+.rail-btn[aria-pressed='true'] {
+  color: var(--color-text);
+}
+
+.rail-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+  pointer-events: none;
+}
+
+/* The current mode's fill slides up and down the rail (useSlideIndicator). */
+.editor-rail-modes .slide-indicator {
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--color-accent) 22%, transparent);
+}
+
+.editor-rail-modes > .rail-btn {
+  position: relative;
+  z-index: auto;
 }
 
 .nav-crumbs {
@@ -473,7 +738,7 @@ input[type='checkbox']:disabled {
 .panel {
   background: var(--color-surface);
   border: 1px solid var(--color-border);
-  border-radius: var(--radius);
+  border-radius: var(--radius-lg);
   padding: 16px;
 }
 
@@ -491,7 +756,7 @@ input[type='checkbox']:disabled {
   max-width: 220px;
   background: var(--color-surface);
   border: 1px solid var(--color-border);
-  border-radius: var(--radius);
+  border-radius: var(--radius-lg);
   padding: 0 8px 8px;
 }
 
@@ -548,7 +813,7 @@ input[type='checkbox']:disabled {
 .card {
   background: var(--color-surface-alt);
   border: 1px solid var(--color-border);
-  border-radius: var(--radius);
+  border-radius: var(--radius-lg);
   padding: 14px;
   text-align: left;
   color: var(--color-text);
@@ -654,14 +919,21 @@ input[type='checkbox']:disabled {
   border-radius: var(--radius);
 }
 
+/* Soft rounded: a translucent tint of the text color, so it sits on any surface, and no visible
+   border. The border stays as 1px of transparent (or --btn-edge under Increased contrast) so sizes
+   don't change and pressed states can still color it. */
 .btn {
   padding: 8px 14px;
-  border-radius: var(--radius);
-  border: 1px solid var(--color-border);
-  background: var(--color-surface-alt);
+  border-radius: 8px;
+  border: 1px solid var(--btn-edge, transparent);
+  background: color-mix(in srgb, var(--color-text) 8%, transparent);
   color: var(--color-text);
   font-size: 13px;
-  transition: transform var(--motion-base) var(--ease-out);
+  font-weight: 500;
+  transition:
+    transform var(--motion-base) var(--ease-out),
+    background-color var(--motion-base) var(--ease-out),
+    border-color var(--motion-base) var(--ease-out);
 }
 
 /* Shrinks a touch while held, quick down and a little slower back. The tint is an inset shadow so
@@ -679,8 +951,10 @@ input[type='checkbox']:disabled {
   position: relative;
 }
 
+/* A 1px lift; --motion-lift is 0 under reduced motion. */
 .btn:hover {
-  border-color: var(--color-accent);
+  background: color-mix(in srgb, var(--color-text) 13%, transparent);
+  transform: translateY(calc(var(--motion-lift) / 2));
 }
 
 .btn:disabled,
@@ -694,49 +968,39 @@ input[type='checkbox']:disabled {
 
 .btn.primary {
   background: var(--color-accent);
-  border-color: var(--color-accent);
   color: var(--color-on-accent);
+  box-shadow: 0 1px 2px var(--color-shadow);
+}
+
+.btn.primary:hover {
+  background: color-mix(in srgb, var(--color-accent) 88%, #fff);
 }
 
 /* A row of buttons acting as one switch (the editor's Table | Layout | Patchbay). */
+/* Separate rounded buttons 2px apart, so the sliding fill (8px corners) fits whichever is current. */
 .segmented {
   display: inline-flex;
+  gap: 2px;
 }
 
-/* The buttons overlap by their shared 1px border, so the later one would paint over an earlier
-   one's accent border on hover or focus; lift whichever is highlighted above its neighbors. */
-.segmented .btn {
-  position: relative;
-}
-
-.segmented .btn:hover,
-.segmented .btn:focus-visible,
-.segmented .btn.primary {
-  z-index: 1;
-}
-
+/* No lift inside a switch: the options read as one control. */
 .segmented .btn:hover {
-  z-index: 2;
-}
-
-.segmented .btn:not(:first-of-type) {
-  border-top-left-radius: 0;
-  border-bottom-left-radius: 0;
-  margin-left: -1px;
-}
-
-.segmented .btn:not(:last-of-type) {
-  border-top-right-radius: 0;
-  border-bottom-right-radius: 0;
+  transform: none;
 }
 
 .btn.danger {
   color: var(--color-danger);
+  background: color-mix(in srgb, var(--color-danger) 12%, transparent);
+}
+
+.btn.danger:hover {
+  background: color-mix(in srgb, var(--color-danger) 18%, transparent);
 }
 
 .btn.small {
   padding: 4px 8px;
   font-size: 12px;
+  border-radius: 6px;
 }
 
 .section-title {
@@ -799,7 +1063,7 @@ table.data-table td.data-table-text {
 
 .template-nudge {
   border: 1px dashed var(--color-border);
-  border-radius: var(--radius);
+  border-radius: var(--radius-lg);
   padding: 16px;
   display: flex;
   flex-wrap: wrap;
@@ -836,7 +1100,7 @@ table.data-table td.data-table-text {
   padding: 12px 14px;
   background: var(--color-surface);
   border: 1px solid var(--color-accent);
-  border-radius: var(--radius);
+  border-radius: var(--radius-lg);
 }
 
 .home-hint > svg {
@@ -929,7 +1193,7 @@ table.data-table td.data-table-text {
 .modal {
   background: var(--color-surface);
   border: 1px solid var(--color-border);
-  border-radius: var(--radius);
+  border-radius: var(--radius-lg);
   padding: 20px;
   width: 640px;
   max-width: 90vw;
@@ -954,7 +1218,7 @@ table.data-table td.data-table-text {
   gap: 14px;
   background: var(--color-surface);
   border: 1px solid var(--color-border);
-  border-radius: var(--radius);
+  border-radius: var(--radius-lg);
   padding: 10px 14px;
   box-shadow: 0 4px 12px var(--color-shadow);
   z-index: 200;
@@ -1025,7 +1289,7 @@ table.data-table td.data-table-text {
 .picker-menu {
   background: var(--color-surface-raised);
   border: 1px solid var(--color-border);
-  border-radius: var(--radius);
+  border-radius: var(--radius-lg);
   box-shadow: 0 4px 12px var(--color-shadow);
   overflow-y: auto;
   z-index: 1000;
@@ -1257,6 +1521,80 @@ button.picker-menu-row:focus-visible {
   flex-shrink: 0;
 }
 
+/* Home-screen type badge: a tinted square holding the kind's icon, colored by kind. */
+.kind-studio {
+  --kind: var(--kind-studio);
+}
+.kind-template {
+  --kind: var(--kind-template);
+}
+.kind-setup {
+  --kind: var(--kind-setup);
+}
+
+.kind-badge {
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 9px;
+  color: var(--kind, var(--color-text-dim));
+  background: color-mix(in srgb, var(--kind, var(--color-text-dim)) 16%, transparent);
+}
+
+.kind-badge.small {
+  width: 22px;
+  height: 22px;
+  border-radius: var(--radius);
+}
+
+.kind-label {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--kind);
+}
+
+.home-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.home-card-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+/* Wider than .list-grid's 180px: the badge takes 46px of each card. */
+.home-entry-grid {
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+}
+
+/* Folders drop the card fill and sit on their own row, so they don't read as one more item. */
+.home-folder-grid {
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+}
+
+.card.home-folder {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  background: transparent;
+  font-weight: 600;
+  font-size: 14px;
+}
+
+.home-folder > svg {
+  flex-shrink: 0;
+  color: var(--color-text-dim);
+}
+
 .card-title-icon {
   display: flex;
   /* flex-start, not center: once a long name wraps to two or three lines, a vertically centered
@@ -1340,7 +1678,7 @@ button.picker-menu-row:focus-visible {
 
 .folder-picker {
   border: 1px solid var(--color-border);
-  border-radius: var(--radius);
+  border-radius: var(--radius-lg);
   overflow: hidden;
 }
 
@@ -1550,7 +1888,7 @@ button.picker-menu-row:focus-visible {
 .two-pane {
   display: flex;
   border: 1px solid var(--color-border);
-  border-radius: var(--radius);
+  border-radius: var(--radius-lg);
   overflow: hidden;
   min-height: 220px;
 }
@@ -1574,7 +1912,7 @@ button.picker-menu-row:focus-visible {
 .miller {
   display: flex;
   border: 1px solid var(--color-border);
-  border-radius: var(--radius);
+  border-radius: var(--radius-lg);
   overflow-x: auto;
   min-height: 220px;
 }
@@ -1759,7 +2097,7 @@ button.picker-menu-row:focus-visible {
   position: relative;
   width: 34px;
   height: 20px;
-  border-radius: 3px;
+  border-radius: 999px;
   background: var(--color-border);
   transition: background 150ms var(--ease-out);
 }
@@ -1774,7 +2112,7 @@ button.picker-menu-row:focus-visible {
   left: 2px;
   width: 16px;
   height: 16px;
-  border-radius: 2px;
+  border-radius: 999px;
   background: #fff;
   /* The knob is white and the OFF track is --color-border, which is near-white in light mode:
      1.67:1, so the whole control read as a blank gray pill with no visible knob. The edge is what
@@ -1898,7 +2236,7 @@ input[type='checkbox']:focus-visible {
   margin: 0 0 12px;
   padding: 10px;
   border: 1px solid var(--color-border);
-  border-radius: var(--radius);
+  border-radius: var(--radius-lg);
   background: var(--color-surface-alt);
 }
 
@@ -1976,7 +2314,7 @@ input[type='checkbox']:focus-visible {
   margin: 0 0 12px;
   padding: 10px;
   border: 1px solid var(--color-border);
-  border-radius: var(--radius);
+  border-radius: var(--radius-lg);
   background: var(--color-surface-alt);
 }
 
@@ -2027,7 +2365,7 @@ input[type='checkbox']:focus-visible {
   margin-bottom: 12px;
   padding: 10px;
   border: 1px solid var(--color-accent);
-  border-radius: var(--radius);
+  border-radius: var(--radius-lg);
   background: color-mix(in srgb, var(--color-accent) 12%, var(--color-surface));
   font-size: 13px;
 }
@@ -2082,7 +2420,7 @@ input[type='checkbox']:focus-visible {
   display: block;
   box-sizing: border-box;
   border: none;
-  border-radius: 2px;
+  border-radius: var(--radius);
   outline: 2px solid #00a1ff;
   outline-offset: 0;
   resize: none;
@@ -2258,7 +2596,7 @@ input[type='checkbox']:focus-visible {
 
 .spreadsheet-import-review {
   border: 1px solid var(--color-border);
-  border-radius: var(--radius);
+  border-radius: var(--radius-lg);
   max-height: 340px;
   overflow: auto;
 }
@@ -2310,7 +2648,7 @@ input[type='checkbox']:focus-visible {
   margin-top: 12px;
   padding: 22px 16px;
   border: 1.5px dashed var(--color-border-strong);
-  border-radius: var(--radius);
+  border-radius: var(--radius-lg);
   background: var(--color-surface-alt);
   font-size: 13px;
   text-align: center;
@@ -2332,7 +2670,7 @@ input[type='checkbox']:focus-visible {
   justify-content: center;
   gap: 8px;
   border: 2px dashed var(--color-accent);
-  border-radius: var(--radius);
+  border-radius: var(--radius-lg);
   background: color-mix(in srgb, var(--color-surface) 88%, var(--color-accent));
   color: var(--color-accent);
   font-size: 15px;
@@ -2486,7 +2824,7 @@ input[type='checkbox']:focus-visible {
   gap: 10px;
   padding: 4px 8px;
   border: 1px solid var(--color-border);
-  border-radius: var(--radius);
+  border-radius: var(--radius-lg);
   background: var(--color-surface-raised);
 }
 
@@ -2690,7 +3028,7 @@ table.data-table td.band-new-source input {
 }
 .band-change-summary {
   border: 1px solid var(--color-warning);
-  border-radius: var(--radius);
+  border-radius: var(--radius-lg);
   background: var(--band-changed-bg);
   color: var(--color-text);
   font-size: 12px;
@@ -2774,7 +3112,7 @@ table.data-table td.band-new-source input {
   min-height: 0;
   overflow-y: auto;
   border: 1px solid var(--color-border);
-  border-radius: var(--radius);
+  border-radius: var(--radius-lg);
   background: var(--color-bg);
 }
 
@@ -2950,6 +3288,7 @@ table.data-table td.band-new-source input {
   position: relative;
   z-index: auto;
   background: transparent;
+  box-shadow: none;
   transition:
     transform var(--motion-base) var(--ease-out),
     color 180ms var(--ease-out);
@@ -2961,7 +3300,7 @@ table.data-table td.band-new-source input {
   inset: -1px;
   z-index: -1;
   border-radius: inherit;
-  background: var(--color-surface-alt);
+  background: color-mix(in srgb, var(--color-text) 8%, transparent);
   transition: opacity 180ms var(--ease-out);
 }
 
@@ -3009,6 +3348,10 @@ table.data-table td.band-new-source input {
    draws no fill of its own, hovered or not, and the indicator takes the items' rounder corners. */
 .settings-nav.slide-group .settings-nav-item.active {
   background: transparent;
+}
+
+.segmented .slide-indicator {
+  border-radius: 8px;
 }
 
 .settings-nav .slide-indicator {
@@ -3094,4 +3437,69 @@ table.data-table td.band-new-source input {
 
 .swatch-btn:hover {
   transform: scale(calc(1 + 0.12 * var(--motion-move)));
+}
+
+/* Settings → Keybinds keyboard map, in the soft rounded button style: borderless tinted keys, the
+   bound ones (and toggled modifiers) solid accent. */
+.kbd-map {
+  --kbd-u: 34px;
+  display: inline-flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px;
+  background: var(--color-surface-alt);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+}
+.kbd-row {
+  display: flex;
+  gap: 4px;
+}
+.kbd-key {
+  flex: none;
+  height: var(--kbd-u);
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--color-text-dim);
+  background: color-mix(in srgb, var(--color-text) 8%, transparent);
+  border: 1px solid var(--btn-edge, transparent);
+  border-radius: 8px;
+  transition:
+    background-color var(--motion-base) var(--ease-out),
+    transform var(--motion-base) var(--ease-out);
+}
+button.kbd-key:hover {
+  background: color-mix(in srgb, var(--color-text) 13%, transparent);
+}
+button.kbd-key:active {
+  transform: scale(var(--motion-press));
+  transition-duration: var(--motion-fast);
+}
+.kbd-inert {
+  opacity: 0.5;
+  font-size: 10px;
+}
+.kbd-mod {
+  cursor: pointer;
+  color: var(--color-text);
+}
+.kbd-bound,
+.kbd-mod.on {
+  cursor: pointer;
+  color: var(--color-on-accent);
+  background: var(--color-accent);
+  box-shadow: 0 1px 2px var(--color-shadow);
+}
+button.kbd-bound:hover,
+button.kbd-mod.on:hover {
+  background: color-mix(in srgb, var(--color-accent) 88%, #fff);
+}
+.keybind-row-highlight {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
 }

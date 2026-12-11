@@ -8,6 +8,8 @@ import { useColumnPrefsStore } from '@renderer/state/columnPrefsStore'
 import { useHomeLayoutStore } from '@renderer/state/homeLayoutStore'
 import { THEME_PREFERENCES } from '@shared/constants/theme'
 import { HOME_LAYOUTS } from '@shared/constants/homeLayout'
+import { EDITOR_TOOLBAR_LAYOUTS } from '@shared/constants/editorToolbarLayout'
+import { useEditorToolbarStore } from '@renderer/state/editorToolbarStore'
 import ColumnOrderList from '@renderer/components/ColumnOrderList'
 import ToggleSwitch from '@renderer/components/ToggleSwitch'
 import FacultyReserveEditor from './FacultyReserveEditor'
@@ -81,6 +83,8 @@ export default function SettingsPage(): JSX.Element {
   const setDefaultOrder = useColumnPrefsStore((s) => s.setDefaultOrder)
   const homeLayout = useHomeLayoutStore((s) => s.layout)
   const setHomeLayout = useHomeLayoutStore((s) => s.setLayout)
+  const editorToolbarLayout = useEditorToolbarStore((s) => s.layout)
+  const setEditorToolbarLayout = useEditorToolbarStore((s) => s.setLayout)
   // Read, not consumed, while rendering: clearing it is a store write, and a write during render
   // updates App (which reads the same store) mid-render — React's "Cannot update a component while
   // rendering a different component". It's cleared in the effect below instead. Reading also
@@ -301,6 +305,32 @@ export default function SettingsPage(): JSX.Element {
                 </div>
                 <p className="card-sub" style={{ marginTop: 4 }}>
                   {HOME_LAYOUTS.find((l) => l.id === homeLayout)?.description}
+                </p>
+              </div>
+
+              <div style={{ marginTop: 20 }}>
+                <div id="editor-toolbar-label" style={{ marginBottom: 6 }}>
+                  Editor toolbar
+                </div>
+                <div
+                  className="inline-form"
+                  style={{ marginTop: 0, flexWrap: 'wrap' }}
+                  role="group"
+                  aria-labelledby="editor-toolbar-label"
+                >
+                  {EDITOR_TOOLBAR_LAYOUTS.map((l) => (
+                    <button
+                      key={l.id}
+                      className={editorToolbarLayout === l.id ? 'btn primary' : 'btn'}
+                      aria-pressed={editorToolbarLayout === l.id}
+                      onClick={() => setEditorToolbarLayout(l.id)}
+                    >
+                      {l.label}
+                    </button>
+                  ))}
+                </div>
+                <p className="card-sub" style={{ marginTop: 4 }}>
+                  {EDITOR_TOOLBAR_LAYOUTS.find((l) => l.id === editorToolbarLayout)?.description}
                 </p>
               </div>
 

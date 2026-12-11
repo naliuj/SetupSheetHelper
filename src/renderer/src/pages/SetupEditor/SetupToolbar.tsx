@@ -1,6 +1,21 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import type Konva from 'konva'
-import { Check, ExternalLink, FileText, Keyboard } from 'lucide-react'
+import {
+  Cable,
+  CalendarDays,
+  Check,
+  Download,
+  ExternalLink,
+  FileText,
+  Home,
+  Keyboard,
+  LayoutDashboard,
+  Mic,
+  Settings,
+  SlidersHorizontal,
+  Table2,
+  User
+} from 'lucide-react'
 import SessionNotesModal from './SessionNotesModal'
 import { sessionNotesEditorRef } from './NotesEditor'
 import { APP_SETTINGS_KEYS } from '@shared/types/entities'
@@ -36,6 +51,8 @@ import OpenAlongsideModal from './OpenAlongsideModal'
 import { useBufferedField } from './table/useBufferedField'
 import { GENERIC_INSTRUMENT_TYPE } from './table/tableConstants'
 import { useSlideIndicator } from '@renderer/hooks/useSlideIndicator'
+import { useMenuKeyboard } from '@renderer/hooks/useMenuKeyboard'
+import { useEditorToolbarStore } from '@renderer/state/editorToolbarStore'
 
 /** Layout-scope keybinds that also drive Patchbay Mode's canvas. */
 const PATCHBAY_VIEW_ACTIONS = new Set(['zoom-in', 'zoom-out', 'reset-view'])
@@ -54,6 +71,8 @@ interface Props {
    *  affect whichever pane the user last interacted with. Defaults to true so every caller
    *  outside Split View is unaffected. */
   paneActive?: boolean
+  /** The mode's content, laid out to the right of the rail and under the top bar. */
+  children?: ReactNode
 }
 
 export default function SetupToolbar({
@@ -62,9 +81,13 @@ export default function SetupToolbar({
   onToggleMode,
   onOpenSettings,
   layoutPoppedOut,
-  paneActive = true
+  paneActive = true,
+  children
 }: Props): JSX.Element {
-  const modeSwitch = useSlideIndicator<HTMLDivElement>()
+  const headerLayout = useEditorToolbarStore((s) => s.layout) === 'header'
+  const modeSwitch = useSlideIndicator<HTMLDivElement>(
+    headerLayout ? ':scope > .mode-tab[aria-pressed="true"]' : ':scope > .rail-btn[aria-pressed="true"]'
+  )
   const setupStoreApi = useSetupStoreApi()
   const layoutStoreApi = useLayoutStoreApi()
   const patchbayStoreApi = usePatchbayStoreApi()
@@ -114,9 +137,27 @@ export default function SetupToolbar({
   const [defaultSpreadsheetPatchbay, setDefaultSpreadsheetPatchbay] = useState(false)
   const [notesOpen, setNotesOpen] = useState(false)
   const [splitPickerOpen, setSplitPickerOpen] = useState(false)
+  const [exportMenuOpen, setExportMenuOpen] = useState(false)
+  const exportMenu = useMenuKeyboard(exportMenuOpen, () => setExportMenuOpen(false))
+
+  // Close the Export menu on an outside click.
+  useEffect(() => {
+    if (!exportMenuOpen) return
+    function onDown(e: MouseEvent): void {
+      if (exportMenu.ref.current && !exportMenu.ref.current.contains(e.target as Node)) setExportMenuOpen(false)
+    }
+    document.addEventListener('mousedown', onDown)
+    return () => document.removeEventListener('mousedown', onDown)
+  }, [exportMenuOpen, exportMenu.ref])
+
+  function pickExport(action: () => void): void {
+    setExportMenuOpen(false)
+    action()
+  }
 
   const resolveKeybind = useKeybindPrefsStore((s) => s.resolve)
   const goToSettings = useNavigationStore((s) => s.goToSettings)
+  const goToHome = useNavigationStore((s) => s.goToHome)
   const openSplitView = useNavigationStore((s) => s.openSplitView)
   // This toolbar renders inside BOTH Split View panes once split (see SetupEditorPane.tsx), so
   // the "Split View" button below is disabled rather than hidden while already split — v1
@@ -694,16 +735,40 @@ export default function SetupToolbar({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mode, selectedItemIds, selectedBlockIds, studioId, onOpenSettings, paneActive])
 
-  return (
-    <div className="top-bar setup-toolbar" style={{ borderTop: '1px solid var(--color-border)' }}>
-      <div className="setup-toolbar-fields">
-        <input
-          aria-label="Setup name"
-          value={nameField.value}
-          onChange={(e) => nameField.onChange(e.target.value)}
-          onBlur={nameField.onBlur}
-          className="setup-name-input"
-        />
+  const modes: { mode: EditorMode; label: string; icon: typeof Table2; disabled?: boolean; title?: string }[] = [
+    { mode: 'table', label: 'Table', icon: Table2 },
+    {
+      mode: 'layout',
+      label: 'Layout',
+      icon: LayoutDashboard,
+      disabled: layoutPoppedOut,
+      title: layoutPoppedOut ? 'Open on your other display' : undefined
+    },
+    {
+      mode: 'patchbay',
+      label: 'Patchbay',
+      icon: Cable,
+      title: resolveKeybind('toggle-patchbay-mode') ? formatCombo(resolveKeybind('toggle-patchbay-mode')) : undefined
+    }
+  ]
+  const modeGroupTitle = resolveKeybind('toggle-mode') ? `Next mode: ${formatCombo(resolveKeybind('toggle-mode'))}` : undefined
+  const popOutLabel = layoutPoppedOut ? 'Bring the Layout window to the front' : 'Open Layout Mode in a new window'
+
+  // The pieces both toolbar layouts share (Settings → General → Editor toolbar picks the layout).
+  const nameInput = (
+    <input
+      aria-label="Setup name"
+      value={nameField.value}
+      onChange={(e) => nameField.onChange(e.target.value)}
+      onBlur={nameField.onBlur}
+      className={headerLayout ? 'setup-name-input setup-title-input' : 'setup-name-input'}
+    />
+  )
+
+  const details = (
+    <>
+      <label className="setup-detail setup-detail-date">
+        <CalendarDays size={14} aria-hidden="true" />
         <input
           aria-label="Session date"
           type="date"
@@ -712,6 +777,9 @@ export default function SetupToolbar({
           onBlur={sessionDateField.onBlur}
           className="setup-meta-input"
         />
+      </label>
+      <label className="setup-detail">
+        <User size={14} aria-hidden="true" />
         <input
           aria-label="Engineer"
           placeholder="Engineer"
@@ -720,6 +788,9 @@ export default function SetupToolbar({
           onBlur={engineerField.onBlur}
           className="setup-meta-input"
         />
+      </label>
+      <label className="setup-detail">
+        <Mic size={14} aria-hidden="true" />
         <input
           aria-label="Artist"
           placeholder="Artist"
@@ -728,124 +799,230 @@ export default function SetupToolbar({
           onBlur={artistField.onBlur}
           className="setup-meta-input"
         />
-        <button
-          className="btn"
-          onClick={() => setNotesOpen(true)}
-          title="Session notes"
-          aria-label="Session notes"
-          aria-haspopup="dialog"
-          style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}
-        >
-          <FileText size={16} aria-hidden="true" color={sessionNotes ? 'var(--color-accent)' : undefined} />
-        </button>
-        {notesOpen && (
-          <SessionNotesModal notes={sessionNotes} onSave={setSessionNotes} onClose={() => setNotesOpen(false)} />
-        )}
-      </div>
-      <div className="setup-toolbar-actions">
-        {/* The message is a full filesystem path the user chose, and Chromium will not break one
-            at its slashes — so unbounded it refuses to shrink and shoves Setup settings, Layout
-            Mode, Split View and the rest past the right edge of the window, unreachable until it
-            clears. Same treatment StudioSetupPage already gives its save error. It and the save
-            statuses all live inside this one slot, so they only ever fill the toolbar's free room
-            and never decide whether the buttons wrap to a second row (see .setup-toolbar). */}
-        <div className="setup-toolbar-status-slot">
-          {exportMessage && (
-            <span className="card-sub truncate" style={{ maxWidth: '46ch' }} title={exportMessage}>
-              {exportMessage}
-            </span>
-          )}
-          {/* A failed save used to be completely silent: the store rethrew into a caller that
-              dropped the promise, so the only trace was "Unsaved changes" never clearing. Unlike the
-              other statuses it never shrinks (the slot keeps room for it), so it can't be squeezed
-              to nothing. */}
-          {anySaveError && !isSaving && (
-            <span
-              className="card-sub toolbar-status"
-              style={{ color: 'var(--color-danger)', flexShrink: 0 }}
-              title={anySaveError.message}
-            >
-              Couldn&apos;t save — retrying
-            </span>
-          )}
-          {isDirty && !anySaveError && <span className="card-sub toolbar-status">Unsaved changes</span>}
-          {isSaving && <span className="card-sub toolbar-status">Saving…</span>}
-          {!isSaving && !isDirty && justSaved && (
-            <span className="card-sub inline-icon-text toolbar-status save-confirm">
-              <Check size={14} aria-hidden="true" /> Saved
-            </span>
-          )}
-          {exporting && <span className="card-sub toolbar-status">Exporting…</span>}
-        </div>
-        {setupId && (
-          <button className="btn" onClick={onOpenSettings}>
-            Setup settings
-          </button>
-        )}
+      </label>
+      <button
+        className="setup-detail setup-detail-button"
+        onClick={() => setNotesOpen(true)}
+        title="Session notes"
+        aria-haspopup="dialog"
+      >
+        <FileText size={14} aria-hidden="true" color={sessionNotes ? 'var(--color-accent)' : undefined} />
+        Notes
+      </button>
+    </>
+  )
+
+  /* The message is a full filesystem path the user chose, and Chromium will not break one at its
+     slashes — so unbounded it refuses to shrink and shoves the buttons past the right edge of the
+     window, unreachable until it clears. Same treatment StudioSetupPage already gives its save
+     error. It and the save statuses all live inside this one slot, so they only ever fill the
+     toolbar's free room and never decide whether the buttons wrap to a second row (see
+     .setup-toolbar-actions). */
+  const statusSlot = (
+    <div className="setup-toolbar-status-slot">
+      {exportMessage && (
+        <span className="card-sub truncate" style={{ maxWidth: '46ch' }} title={exportMessage}>
+          {exportMessage}
+        </span>
+      )}
+      {/* A failed save used to be completely silent: the store rethrew into a caller that dropped
+          the promise, so the only trace was "Unsaved changes" never clearing. Unlike the other
+          statuses it never shrinks (the slot keeps room for it), so it can't be squeezed to nothing. */}
+      {anySaveError && !isSaving && (
+        <span className="card-sub toolbar-status" style={{ color: 'var(--color-danger)', flexShrink: 0 }} title={anySaveError.message}>
+          Couldn&apos;t save — retrying
+        </span>
+      )}
+      {isDirty && !anySaveError && <span className="card-sub toolbar-status">Unsaved changes</span>}
+      {isSaving && <span className="card-sub toolbar-status">Saving…</span>}
+      {!isSaving && !isDirty && justSaved && (
+        <span className="card-sub inline-icon-text toolbar-status save-confirm">
+          <Check size={14} aria-hidden="true" /> Saved
+        </span>
+      )}
+      {exporting && <span className="card-sub toolbar-status">Exporting…</span>}
+    </div>
+  )
+
+  const exportButton = (
+    <div {...exportMenu} style={{ position: 'relative' }}>
+      <button
+        className="btn primary inline-icon-text"
+        onClick={() => setExportMenuOpen((v) => !v)}
+        disabled={exporting}
+        aria-haspopup="menu"
+        aria-expanded={exportMenuOpen}
+      >
+        <Download size={15} aria-hidden="true" />
+        Export
+        <Icon name="chevron-down" size={14} />
+      </button>
+      {exportMenuOpen && (
         <div
-          ref={modeSwitch.groupRef}
-          className="segmented slide-group"
-          role="group"
-          aria-label="Editor mode"
-          title={resolveKeybind('toggle-mode') ? `Next mode: ${formatCombo(resolveKeybind('toggle-mode'))}` : undefined}
+          className="picker-menu"
+          role="menu"
+          style={{ position: 'absolute', top: '100%', right: 0, marginTop: 4, minWidth: 200, zIndex: 30 }}
         >
-          <button
-            className={mode === 'table' ? 'btn primary' : 'btn'}
-            aria-pressed={mode === 'table'}
-            onClick={() => requestMode('table')}
-          >
-            Table
+          <button className="picker-menu-row" role="menuitem" onClick={() => pickExport(() => void handleExport())}>
+            Export PDF…
+          </button>
+          <button className="picker-menu-row" role="menuitem" onClick={() => pickExport(() => void handleExportSpreadsheet())}>
+            Export Spreadsheet…
           </button>
           <button
-            className={mode === 'layout' ? 'btn primary' : 'btn'}
-            aria-pressed={mode === 'layout'}
-            onClick={() => requestMode('layout')}
-            disabled={layoutPoppedOut}
-            title={layoutPoppedOut ? 'Open on your other display' : undefined}
+            className="picker-menu-row"
+            role="menuitem"
+            style={{ borderTop: '1px solid var(--color-border)' }}
+            onClick={() => pickExport(() => setTemplateModalOpen(true))}
           >
-            Layout
+            Save as Studio…
           </button>
-          <button
-            className={mode === 'patchbay' ? 'btn primary' : 'btn'}
-            aria-pressed={mode === 'patchbay'}
-            onClick={() => requestMode('patchbay')}
-            title={resolveKeybind('toggle-patchbay-mode') ? formatCombo(resolveKeybind('toggle-patchbay-mode')) : undefined}
-          >
-            Patchbay
-          </button>
-          {modeSwitch.indicator}
         </div>
-        {setupId && (
-          <button
-            className="btn"
-            onClick={requestPopOut}
-            title={layoutPoppedOut ? 'Bring the Layout window to the front' : 'Open Layout Mode in a new window'}
-            aria-label={layoutPoppedOut ? 'Bring the Layout window to the front' : 'Open Layout Mode in a new window'}
-          >
-            <ExternalLink size={16} aria-hidden="true" />
+      )}
+    </div>
+  )
+
+  return (
+    <div className="editor-shell">
+      {!headerLayout && (
+        <nav className="editor-rail" aria-label="Editor">
+          <button className="rail-btn" onClick={goToHome}>
+            <Home size={18} aria-hidden="true" />
+            Home
           </button>
-        )}
-        {/* Always disabled inside a Split View pane, so it isn't worth the room there. */}
-        {!splitActive && (
-          <button
-            className="btn inline-icon-text"
-            onClick={() => setSplitPickerOpen(true)}
-            disabled={layoutPoppedOut}
-            title="Open another setup alongside this one"
+          <div className="editor-rail-divider" />
+          <div
+            ref={modeSwitch.groupRef}
+            className="editor-rail-modes slide-group"
+            role="group"
+            aria-label="Editor mode"
+            title={modeGroupTitle}
           >
-            <Icon name="columns" size={15} />
-            Split View
+            {modes.map((m) => (
+              <button
+                key={m.mode}
+                className="rail-btn"
+                aria-pressed={mode === m.mode}
+                onClick={() => requestMode(m.mode)}
+                disabled={m.disabled}
+                title={m.title}
+              >
+                <m.icon size={18} aria-hidden="true" />
+                {m.label}
+              </button>
+            ))}
+            {modeSwitch.indicator}
+          </div>
+          <div className="editor-rail-spacer" />
+          {/* Always disabled inside a Split View pane, so it isn't worth the room there. */}
+          {!splitActive && (
+            <button
+              className="rail-btn"
+              onClick={() => setSplitPickerOpen(true)}
+              disabled={layoutPoppedOut}
+              title="Open another setup alongside this one"
+            >
+              <Icon name="columns" size={18} />
+              Split View
+            </button>
+          )}
+          <button className="rail-btn" onClick={() => goToSettings('keybinds')} title="Keyboard shortcuts">
+            <Keyboard size={18} aria-hidden="true" />
+            Shortcuts
           </button>
+          <button className="rail-btn" onClick={() => goToSettings()}>
+            <Settings size={18} aria-hidden="true" />
+            Settings
+          </button>
+        </nav>
+      )}
+      <div className="editor-main">
+        {headerLayout ? (
+          <div className="setup-header">
+            <div className="setup-header-top">
+              <div className="setup-header-title">
+                {nameInput}
+                <div className="setup-details">{details}</div>
+              </div>
+              <div className="setup-toolbar-actions">
+                {statusSlot}
+                {setupId && (
+                  <button className="btn inline-icon-text" onClick={onOpenSettings}>
+                    <SlidersHorizontal size={15} aria-hidden="true" />
+                    Setup settings
+                  </button>
+                )}
+                {exportButton}
+              </div>
+            </div>
+            <div className="mode-tabs-row">
+              <div
+                ref={modeSwitch.groupRef}
+                className="mode-tabs slide-group"
+                role="group"
+                aria-label="Editor mode"
+                title={modeGroupTitle}
+              >
+                {modes.map((m) => (
+                  <button
+                    key={m.mode}
+                    className="mode-tab"
+                    aria-pressed={mode === m.mode}
+                    onClick={() => requestMode(m.mode)}
+                    disabled={m.disabled}
+                    title={m.title}
+                  >
+                    <m.icon size={15} aria-hidden="true" />
+                    {m.label}
+                  </button>
+                ))}
+                {modeSwitch.indicator}
+              </div>
+              <div className="spacer" />
+              {setupId && (
+                <button className="btn small" onClick={requestPopOut} title={popOutLabel} aria-label={popOutLabel}>
+                  <ExternalLink size={14} aria-hidden="true" />
+                </button>
+              )}
+              {/* Always disabled inside a Split View pane, so it isn't worth the room there. */}
+              {!splitActive && (
+                <button
+                  className="btn small inline-icon-text"
+                  onClick={() => setSplitPickerOpen(true)}
+                  disabled={layoutPoppedOut}
+                  title="Open another setup alongside this one"
+                >
+                  <Icon name="columns" size={14} />
+                  Split View
+                </button>
+              )}
+            </div>
+          </div>
+        ) : (
+          <div className="top-bar setup-toolbar">
+            <div className="setup-toolbar-fields">
+              {nameInput}
+              {details}
+            </div>
+            <div className="setup-toolbar-actions">
+              {statusSlot}
+              {setupId && (
+                <button className="btn" onClick={onOpenSettings} title="Setup settings" aria-label="Setup settings">
+                  <SlidersHorizontal size={16} aria-hidden="true" />
+                </button>
+              )}
+              {setupId && (
+                <button className="btn" onClick={requestPopOut} title={popOutLabel} aria-label={popOutLabel}>
+                  <ExternalLink size={16} aria-hidden="true" />
+                </button>
+              )}
+              {exportButton}
+            </div>
+          </div>
         )}
-        <button
-          className="btn"
-          onClick={() => goToSettings('keybinds')}
-          title="Keyboard shortcuts"
-          aria-label="Keyboard shortcuts"
-        >
-          <Keyboard size={16} aria-hidden="true" />
-        </button>
+        {children}
       </div>
+      {notesOpen && <SessionNotesModal notes={sessionNotes} onSave={setSessionNotes} onClose={() => setNotesOpen(false)} />}
       {templateModalOpen && (
         <SaveAsTemplateModal onClose={() => setTemplateModalOpen(false)} onSave={handleSaveAsTemplate} />
       )}

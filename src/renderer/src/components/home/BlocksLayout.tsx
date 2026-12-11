@@ -1,6 +1,6 @@
 import { Folder } from 'lucide-react'
 import { folderAncestry } from '@renderer/state/folderTree'
-import type { HomeEntry, HomeLayoutViewProps } from './HomeSection'
+import { KIND_LABEL, type HomeEntry, type HomeLayoutViewProps } from './HomeSection'
 
 /** The original card-grid home layout: folders as tiles you drill into, items as cards. Preserves
  *  the studio card's title + "Edit inventory" two-button structure. */
@@ -37,54 +37,66 @@ export default function BlocksLayout({
       {showEmpty ? (
         <div className="empty-state">{emptyMessage ?? 'Nothing here yet.'}</div>
       ) : (
-        <div className="list-grid">
-          {childFolders.map((folder) => (
-            <button key={folder.id} className="card clickable" onClick={() => onSelectFolder(folder.id)}>
-              <div className="card-title card-title-icon">
-                <Folder size={16} aria-hidden="true" />
-                {folder.name}
-              </div>
-            </button>
-          ))}
-          {entriesHere.map((entry) => (
-            <EntryCard key={entry.id} entry={entry} />
-          ))}
-        </div>
+        <>
+          {childFolders.length > 0 && (
+            <div className="list-grid home-folder-grid">
+              {childFolders.map((folder) => (
+                <button key={folder.id} className="card clickable home-folder" onClick={() => onSelectFolder(folder.id)}>
+                  <Folder size={18} aria-hidden="true" />
+                  <span className="card-title">{folder.name}</span>
+                </button>
+              ))}
+            </div>
+          )}
+          {entriesHere.length > 0 && (
+            <div className="list-grid home-entry-grid">
+              {entriesHere.map((entry) => (
+                <EntryCard key={entry.id} entry={entry} />
+              ))}
+            </div>
+          )}
+        </>
       )}
     </>
   )
 }
 
 function EntryCard({ entry }: { entry: HomeEntry }): JSX.Element {
-  const title = (
-    <>
-      <div className={`card-title${entry.icon ? ' card-title-icon' : ''}`}>
-        {entry.icon && <entry.icon size={16} aria-hidden="true" />}
-        {entry.label}
-      </div>
-      {entry.meta && <div className="card-sub">{entry.meta}</div>}
-    </>
+  const typeLabel = KIND_LABEL[entry.kind]
+  // The type label already says "Studio" / "Gear list", so a meta that only repeats it is dropped.
+  const meta = entry.meta && entry.meta.toLowerCase() !== typeLabel.toLowerCase() ? entry.meta : undefined
+  const body = (
+    <span className="home-card">
+      <span className="kind-badge" aria-hidden="true">
+        {entry.icon && <entry.icon size={18} />}
+      </span>
+      <span className="home-card-text">
+        <span className="kind-label">{typeLabel}</span>
+        <span className="card-title">{entry.label}</span>
+        {meta && <span className="card-sub">{meta}</span>}
+      </span>
+    </span>
   )
   // Entries with a secondary action (studios → "Edit inventory") need the title as an inner button
   // inside a plain card so the two actions don't nest; simpler entries are a single clickable card.
   if (entry.secondaryAction) {
     return (
-      <div className="card clickable">
+      <div className={`card clickable kind-${entry.kind}`}>
         <button
           style={{ background: 'none', border: 'none', color: 'inherit', textAlign: 'left', padding: 0, width: '100%' }}
           onClick={entry.onActivate}
         >
-          {title}
+          {body}
         </button>
-        <button className="btn small" style={{ marginTop: 6 }} onClick={entry.secondaryAction.onClick}>
+        <button className="btn small" style={{ marginTop: 8 }} onClick={entry.secondaryAction.onClick}>
           {entry.secondaryAction.label}
         </button>
       </div>
     )
   }
   return (
-    <button className="card clickable" onClick={entry.onActivate}>
-      {title}
+    <button className={`card clickable kind-${entry.kind}`} onClick={entry.onActivate}>
+      {body}
     </button>
   )
 }

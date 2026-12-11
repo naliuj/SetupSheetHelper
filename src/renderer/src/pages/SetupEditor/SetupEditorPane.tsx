@@ -240,56 +240,57 @@ export default function SetupEditorPane({
         onOpenSettings={() => setSettingsOpen(true)}
         layoutPoppedOut={layoutPoppedOut}
         paneActive={paneActive}
-      />
-      <div
-        style={{
-          flex: 1,
-          minHeight: 0,
-          overflow: 'auto',
-          display: mode === 'table' || layoutPoppedOut ? 'block' : 'none'
-        }}
       >
-        {/* Pinned while the sheet scrolls; the table below isolates its own z-indexes so rows can't paint over this. */}
-        <div style={{ position: 'sticky', top: 0, zIndex: 1, background: 'var(--color-bg)', paddingBottom: 8 }}>
-          <TableModeToolbar />
-          <SelectionActionBar />
+        <div
+          style={{
+            flex: 1,
+            minHeight: 0,
+            overflow: 'auto',
+            display: mode === 'table' || layoutPoppedOut ? 'block' : 'none'
+          }}
+        >
+          {/* Pinned while the sheet scrolls; the table below isolates its own z-indexes so rows can't paint over this. */}
+          <div style={{ position: 'sticky', top: 0, zIndex: 1, background: 'var(--color-bg)', paddingBottom: 8 }}>
+            <TableModeToolbar />
+            <SelectionActionBar />
+          </div>
+          <SetupSheetTable />
         </div>
-        <SetupSheetTable />
-      </div>
-      {/* Kept mounted (just hidden) in Table Mode, rather than unmounted, so its Konva stage stays
-          available for PDF export's "room layout" capture regardless of which mode the editor is
-          currently in — see performExport in SetupToolbar.tsx. Not mounted at all while this
-          setup's layout is popped out: the standalone window is the sole editor and the sole
-          source of that capture in that case (see requestExportImage in performExport). */}
-      {!layoutPoppedOut && (
-        <div style={{ flex: 1, display: mode === 'layout' ? 'flex' : 'none', minHeight: 0 }}>
-          <InstrumentPalette />
-          <div style={{ flex: 1, minWidth: 0 }}>
+        {/* Kept mounted (just hidden) in Table Mode, rather than unmounted, so its Konva stage stays
+            available for PDF export's "room layout" capture regardless of which mode the editor is
+            currently in — see performExport in SetupToolbar.tsx. Not mounted at all while this
+            setup's layout is popped out: the standalone window is the sole editor and the sole
+            source of that capture in that case (see requestExportImage in performExport). */}
+        {!layoutPoppedOut && (
+          <div style={{ flex: 1, display: mode === 'layout' ? 'flex' : 'none', minHeight: 0 }}>
+            <InstrumentPalette />
+            <div style={{ flex: 1, minWidth: 0 }}>
+              <Suspense fallback={null}>
+                <LayoutStage
+                  studioId={studioId}
+                  stageRef={stageRef}
+                  active={mode === 'layout'}
+                  paneActive={paneActive}
+                />
+              </Suspense>
+            </div>
+          </div>
+        )}
+        {/* Mounted only once Patchbay Mode is first opened (unlike the layout stage, nothing needs to
+            capture it from another mode yet), then kept mounted so switching back is instant. */}
+        {patchbayVisited && (
+          <div style={{ flex: 1, display: mode === 'patchbay' ? 'flex' : 'none', minHeight: 0 }}>
             <Suspense fallback={null}>
-              <LayoutStage
+              <PatchbayStage
                 studioId={studioId}
-                stageRef={stageRef}
-                active={mode === 'layout'}
+                stageRef={patchbayStageRef}
+                active={mode === 'patchbay'}
                 paneActive={paneActive}
               />
             </Suspense>
           </div>
-        </div>
-      )}
-      {/* Mounted only once Patchbay Mode is first opened (unlike the layout stage, nothing needs to
-          capture it from another mode yet), then kept mounted so switching back is instant. */}
-      {patchbayVisited && (
-        <div style={{ flex: 1, display: mode === 'patchbay' ? 'flex' : 'none', minHeight: 0 }}>
-          <Suspense fallback={null}>
-            <PatchbayStage
-              studioId={studioId}
-              stageRef={patchbayStageRef}
-              active={mode === 'patchbay'}
-              paneActive={paneActive}
-            />
-          </Suspense>
-        </div>
-      )}
+        )}
+      </SetupToolbar>
     </div>
   )
 }

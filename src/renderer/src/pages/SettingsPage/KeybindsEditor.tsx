@@ -8,6 +8,7 @@ import {
   normalizeKeyEvent,
   type KeybindActionDef
 } from '@shared/constants/keybindActions'
+import KeyboardMap from './KeyboardMap'
 
 const CATEGORY_ORDER = ['App', 'File', 'Edit', 'Table', 'Layout', 'Markup']
 
@@ -34,6 +35,14 @@ export default function KeybindsEditor(): JSX.Element {
   const conflictsFor = useKeybindPrefsStore((s) => s.conflictsFor)
   const [recordingId, setRecordingId] = useState<string | null>(null)
   const [captureError, setCaptureError] = useState<string | null>(null)
+  const [highlightId, setHighlightId] = useState<string | null>(null)
+
+  function showAction(id: string): void {
+    const row = document.getElementById(`keybind-row-${id}`)
+    row?.scrollIntoView({ block: 'center' })
+    row?.querySelector('button')?.focus()
+    setHighlightId(id)
+  }
 
   function startRecording(action: KeybindActionDef): void {
     setCaptureError(null)
@@ -60,6 +69,8 @@ export default function KeybindsEditor(): JSX.Element {
 
   return (
     <div>
+      <KeyboardMap onSelectAction={showAction} />
+
       {captureError && (
         <p className="card-sub" style={{ color: 'var(--color-danger)' }}>
           {captureError}
@@ -79,6 +90,9 @@ export default function KeybindsEditor(): JSX.Element {
             return (
               <div
                 key={action.id}
+                id={`keybind-row-${action.id}`}
+                className={highlightId === action.id ? 'keybind-row-highlight' : undefined}
+                onBlur={() => highlightId === action.id && setHighlightId(null)}
                 style={{
                   display: 'flex',
                   alignItems: 'center',
