@@ -24,6 +24,13 @@ export interface HomeEntry {
   secondaryAction?: { label: string; onClick: () => void }
 }
 
+/** The type label each kind shows on its card. */
+export const KIND_LABEL: Record<HomeEntry['kind'], string> = {
+  studio: 'Studio',
+  template: 'Gear list',
+  setup: 'Setup'
+}
+
 /** Props every layout view receives. Section chrome (title + headerAction) lives in HomeSection. */
 export interface HomeLayoutViewProps {
   folders: Folder[]

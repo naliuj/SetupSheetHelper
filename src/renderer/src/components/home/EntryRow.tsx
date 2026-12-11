@@ -15,9 +15,13 @@ export default function EntryRow({
   selected?: boolean
 }): JSX.Element {
   return (
-    <div className={`home-row${selected ? ' selected' : ''}`} style={style}>
+    <div className={`home-row kind-${entry.kind}${selected ? ' selected' : ''}`} style={style}>
       <button type="button" className="home-row-main" onClick={entry.onActivate}>
-        {entry.icon && <entry.icon className="home-icon" size={15} aria-hidden="true" />}
+        {entry.icon && (
+          <span className="kind-badge small" aria-hidden="true">
+            <entry.icon size={14} />
+          </span>
+        )}
         <span className="home-row-label" title={entry.label}>{entry.label}</span>
         {entry.meta && <span className="home-row-meta">{entry.meta}</span>}
       </button>

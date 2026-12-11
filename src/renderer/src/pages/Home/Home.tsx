@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Speaker, FileText, Info, Zap } from 'lucide-react'
+import { Speaker, FileText, Info, SlidersHorizontal, Zap } from 'lucide-react'
 import type { Building, Studio } from '@shared/types/entities'
 import type { Folder, FolderScope, Setup } from '@shared/types/setup'
 import type { FolderDeleteImpact } from '@shared/types/ipc'
@@ -160,7 +160,7 @@ export default function Home(): JSX.Element {
           folderId: item.data.folderId,
           label: item.data.name,
           meta: 'Gear list',
-          icon: FileText,
+          icon: SlidersHorizontal,
           onActivate: () => openCustomTemplate(item.data)
         }
   )
@@ -171,6 +171,7 @@ export default function Home(): JSX.Element {
     folderId: setup.folderId,
     label: setup.name,
     meta: setup.sessionDate ?? 'no date',
+    icon: FileText,
     onActivate: () => openSavedSetup(setup)
   }))
 
@@ -239,7 +240,7 @@ export default function Home(): JSX.Element {
     id: item.data.id,
     folderId: item.data.folderId,
     label: item.data.name,
-    icon: item.kind === 'studio' ? Speaker : FileText
+    icon: item.kind === 'studio' ? Speaker : SlidersHorizontal
   }))
 
   async function handleStudioItemMoveToFolder(kind: string, id: number, folderId: number | null): Promise<void> {

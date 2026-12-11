@@ -20,6 +20,11 @@
   --color-on-accent: #04203f;
   --color-warning: #f5b544;
   --color-danger: #ff5d6c;
+  /* One color per kind of home-screen item (studio, gear list, setup). Never the only cue: each
+     kind also has its own icon and a text label. */
+  --kind-studio: #35c2b0;
+  --kind-template: #b197fc;
+  --kind-setup: #3d9bff;
   /* Corners: --radius for controls and rows, --radius-lg for the panels, menus and dialogs that
      hold them. Setup sheet cells keep their own sharp 2px (see table.data-table below). */
   --radius: 6px;
@@ -62,6 +67,10 @@
   --color-on-accent: #ffffff;
   --color-warning: #8f5a00;
   --color-danger: #bd2a41;
+  /* Darker so the 10px type labels clear 4.5:1 on white and on surface-alt. */
+  --kind-studio: #0b7468;
+  --kind-template: #6b3fd1;
+  --kind-setup: #1a5fc4;
   --color-surface-raised: #ffffff;
   --color-shadow: rgba(15, 23, 42, 0.16);
   --color-overlay: rgba(15, 23, 42, 0.32);
@@ -1510,6 +1519,80 @@ button.picker-menu-row:focus-visible {
  * own dim containers. */
 .home-icon {
   flex-shrink: 0;
+}
+
+/* Home-screen type badge: a tinted square holding the kind's icon, colored by kind. */
+.kind-studio {
+  --kind: var(--kind-studio);
+}
+.kind-template {
+  --kind: var(--kind-template);
+}
+.kind-setup {
+  --kind: var(--kind-setup);
+}
+
+.kind-badge {
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 9px;
+  color: var(--kind, var(--color-text-dim));
+  background: color-mix(in srgb, var(--kind, var(--color-text-dim)) 16%, transparent);
+}
+
+.kind-badge.small {
+  width: 22px;
+  height: 22px;
+  border-radius: var(--radius);
+}
+
+.kind-label {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--kind);
+}
+
+.home-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.home-card-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+/* Wider than .list-grid's 180px: the badge takes 46px of each card. */
+.home-entry-grid {
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+}
+
+/* Folders drop the card fill and sit on their own row, so they don't read as one more item. */
+.home-folder-grid {
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+}
+
+.card.home-folder {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  background: transparent;
+  font-weight: 600;
+  font-size: 14px;
+}
+
+.home-folder > svg {
+  flex-shrink: 0;
+  color: var(--color-text-dim);
 }
 
 .card-title-icon {
