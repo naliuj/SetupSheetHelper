@@ -37,25 +37,30 @@ export default function BlocksLayout({
       {showEmpty ? (
         <div className="empty-state">{emptyMessage ?? 'Nothing here yet.'}</div>
       ) : (
-        <>
-          {childFolders.length > 0 && (
-            <div className="list-grid home-folder-grid">
-              {childFolders.map((folder) => (
-                <button key={folder.id} className="card clickable home-folder" onClick={() => onSelectFolder(folder.id)}>
-                  <Folder size={18} aria-hidden="true" />
-                  <span className="card-title">{folder.name}</span>
-                </button>
-              ))}
-            </div>
-          )}
-          {entriesHere.length > 0 && (
-            <div className="list-grid home-entry-grid">
-              {entriesHere.map((entry) => (
-                <EntryCard key={entry.id} entry={entry} />
-              ))}
-            </div>
-          )}
-        </>
+        <div className="list-grid home-entry-grid">
+          {childFolders.map((folder) => {
+            const count =
+              folders.filter((f) => f.parentFolderId === folder.id).length +
+              entries.filter((e) => e.folderId === folder.id).length
+            return (
+              <button key={folder.id} className="card clickable home-folder" onClick={() => onSelectFolder(folder.id)}>
+                <span className="home-card">
+                  <span className="kind-badge" aria-hidden="true">
+                    <Folder size={18} />
+                  </span>
+                  <span className="home-card-text">
+                    <span className="kind-label">Folder</span>
+                    <span className="card-title">{folder.name}</span>
+                    <span className="card-sub">{count === 1 ? '1 item' : `${count} items`}</span>
+                  </span>
+                </span>
+              </button>
+            )
+          })}
+          {entriesHere.map((entry) => (
+            <EntryCard key={entry.id} entry={entry} />
+          ))}
+        </div>
       )}
     </>
   )
