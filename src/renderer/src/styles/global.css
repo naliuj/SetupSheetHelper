@@ -29,6 +29,10 @@
      hold them. Setup sheet cells keep their own sharp 2px (see table.data-table below). */
   --radius: 6px;
   --radius-lg: 12px;
+  /* Buttons, the segmented control's sliding fill and keyboard-map keys. */
+  --radius-btn: 8px;
+  --tint-hue: 217;
+  --tint-sat: 0.5;
   /* The most-raised surface — popups and dropdowns. Its own token because "raised" is not the
      same direction in both themes: dark builds up from near-black, so raised means LIGHTER than a
      panel; light tops out at white, so a panel is already the ceiling and the popup has to reach
@@ -74,12 +78,100 @@
   --color-surface-raised: #ffffff;
   --color-shadow: rgba(15, 23, 42, 0.16);
   --color-overlay: rgba(15, 23, 42, 0.32);
-  --radius: 6px;
   /* Light mode's --color-bg is near-white, so mixing toward it (like the 32% used in dark mode)
      washes every row color out much lighter/pastel than its picker swatch. Use the color at full
      strength instead so a row's tint actually matches what was picked. */
   --row-color-tint-percent: 100%;
 }
+
+/* Settings → Theme: accent color, surface tint and corner roundness, each a data attribute on
+   <html> (see applyThemeToDocument). Absent attributes and the defaults (blue, neutral, soft) add
+   nothing, so the blocks above stay the default look. Every accent and tint is tuned per theme and
+   checked by scripts/check_theme_contrast.mjs: accent text and text on the accent clear 4.5:1,
+   body and dim text clear 4.5:1, and --color-border-strong clears 3:1, on every surface.
+
+   These must stay BEFORE the increased-contrast block below, which outranks them on --color-border
+   (see the [data-theme] note there). */
+:root[data-accent='purple'] { --color-accent: #a78bfa; --color-on-accent: #1e0f4a; }
+:root[data-accent='teal'] { --color-accent: #2ec4b6; --color-on-accent: #032b27; }
+:root[data-accent='green'] { --color-accent: #4cc26a; --color-on-accent: #06290f; }
+:root[data-accent='orange'] { --color-accent: #ff9a3d; --color-on-accent: #3a1a00; }
+:root[data-accent='pink'] { --color-accent: #f472b6; --color-on-accent: #3d0a24; }
+:root[data-theme='light'][data-accent='purple'] { --color-accent: #6a3fcf; --color-on-accent: #ffffff; }
+:root[data-theme='light'][data-accent='teal'] { --color-accent: #0a6b62; --color-on-accent: #ffffff; }
+:root[data-theme='light'][data-accent='green'] { --color-accent: #1d6e33; --color-on-accent: #ffffff; }
+:root[data-theme='light'][data-accent='orange'] { --color-accent: #a34a06; --color-on-accent: #ffffff; }
+:root[data-theme='light'][data-accent='pink'] { --color-accent: #b02a6f; --color-on-accent: #ffffff; }
+
+:root[data-tint='warm'] {
+  --color-bg: #1a1714;
+  --color-surface: #221f1b;
+  --color-surface-alt: #2a2621;
+  --color-surface-raised: #2a2621;
+  --color-border: #3a352e;
+  --color-border-strong: #77716a;
+  --color-text: #f5f2ee;
+  --color-text-dim: #a39b91;
+}
+:root[data-tint='cool'] {
+  --color-bg: #11161e;
+  --color-surface: #18202b;
+  --color-surface-alt: #1f2835;
+  --color-surface-raised: #1f2835;
+  --color-border: #2c3747;
+  --color-border-strong: #6a7486;
+  --color-text: #edf2f8;
+  --color-text-dim: #929db0;
+}
+:root[data-theme='light'][data-tint='warm'] {
+  --color-bg: #ebe6de;
+  --color-surface: #fffdfa;
+  --color-surface-alt: #f8f4ee;
+  --color-surface-raised: #fffdfa;
+  --color-border: #d3c9ba;
+  --color-border-strong: #827b72;
+  --color-text: #221e1a;
+  --color-text-dim: #645c52;
+}
+:root[data-theme='light'][data-tint='cool'] {
+  --color-bg: #dde6f2;
+  --color-surface: #fcfdff;
+  --color-surface-alt: #eff4fb;
+  --color-surface-raised: #fcfdff;
+  --color-border: #b5c3d8;
+  --color-border-strong: #78818f;
+  --color-text: #171c25;
+  --color-text-dim: #566173;
+}
+
+/* Custom tint: the user's hue and strength, written to --tint-hue (0-359) and --tint-sat (0-1) by
+   applyThemeToDocument. Lightness is fixed per token at the neutral palette's own, so only the color
+   family and how much of it change; that is what keeps every hue readable. At hue 220 and half
+   strength this is close to Neutral. */
+:root[data-tint='custom'] {
+  --color-bg: hsl(var(--tint-hue) calc(var(--tint-sat) * 26%) 9%);
+  --color-surface: hsl(var(--tint-hue) calc(var(--tint-sat) * 28%) 12.7%);
+  --color-surface-alt: hsl(var(--tint-hue) calc(var(--tint-sat) * 24%) 15.6%);
+  --color-surface-raised: hsl(var(--tint-hue) calc(var(--tint-sat) * 24%) 15.6%);
+  --color-border: hsl(var(--tint-hue) calc(var(--tint-sat) * 30%) 22.5%);
+  --color-border-strong: hsl(var(--tint-hue) calc(var(--tint-sat) * 10%) 47%);
+  --color-text: hsl(var(--tint-hue) calc(var(--tint-sat) * 50%) 94.7%);
+  --color-text-dim: hsl(var(--tint-hue) calc(var(--tint-sat) * 20%) 61.6%);
+}
+:root[data-theme='light'][data-tint='custom'] {
+  --color-bg: hsl(var(--tint-hue) calc(var(--tint-sat) * 45%) 91.8%);
+  --color-surface: hsl(var(--tint-hue) calc(var(--tint-sat) * 100%) 99.6%);
+  --color-surface-alt: hsl(var(--tint-hue) calc(var(--tint-sat) * 82%) 96.7%);
+  --color-surface-raised: hsl(var(--tint-hue) calc(var(--tint-sat) * 100%) 99.6%);
+  --color-border: hsl(var(--tint-hue) calc(var(--tint-sat) * 48%) 78.8%);
+  --color-border-strong: hsl(var(--tint-hue) calc(var(--tint-sat) * 10%) 47%);
+  --color-text: hsl(var(--tint-hue) calc(var(--tint-sat) * 30%) 12%);
+  --color-text-dim: hsl(var(--tint-hue) calc(var(--tint-sat) * 16%) 36.5%);
+}
+
+/* Setup sheet cells keep their own sharp 2px whatever this is set to. */
+:root[data-corners='sharp'] { --radius: 2px; --radius-lg: 4px; --radius-btn: 3px; }
+:root[data-corners='round'] { --radius: 9px; --radius-lg: 18px; --radius-btn: 14px; }
 
 /* Increased contrast (Settings → Accessibility). Only --color-border is redirected: every border,
    divider and control outline in the app already goes through it, including the setup sheet's cell
@@ -91,8 +183,10 @@
    right value for the active theme by the time it is read here.
 
    These must stay AFTER the light theme block — :root[data-contrast] and :root[data-theme] have
-   equal specificity, so source order is what decides which --color-border wins. */
-:root[data-contrast='more'] {
+   equal specificity, so source order is what decides which --color-border wins. The extra
+   [data-theme] (always set) lifts them to the specificity of the light-theme tint blocks above, so
+   a warm or cool --color-border cannot outrank Increased contrast. */
+:root[data-contrast='more'][data-theme] {
   --color-border: var(--color-border-strong);
   --btn-edge: var(--color-border-strong);
 }
@@ -101,7 +195,7 @@
    Accessibility → Increase contrast, on macOS) onto this query, so following it costs one media
    query and no listener — and no Electron API whose macOS support varies by version. */
 @media (prefers-contrast: more) {
-  :root[data-contrast='system'] {
+  :root[data-contrast='system'][data-theme] {
     --color-border: var(--color-border-strong);
     --btn-edge: var(--color-border-strong);
   }
@@ -924,7 +1018,7 @@ input[type='checkbox']:disabled {
    don't change and pressed states can still color it. */
 .btn {
   padding: 8px 14px;
-  border-radius: 8px;
+  border-radius: var(--radius-btn);
   border: 1px solid var(--btn-edge, transparent);
   background: color-mix(in srgb, var(--color-text) 8%, transparent);
   color: var(--color-text);
@@ -976,6 +1070,152 @@ input[type='checkbox']:disabled {
   background: color-mix(in srgb, var(--color-accent) 88%, #fff);
 }
 
+/* Settings → Theme (ThemeStyleEditor). */
+.look-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  max-width: 720px;
+}
+
+.look-card {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 8px 8px 10px;
+  text-align: left;
+  color: var(--color-text);
+  background: var(--color-surface-alt);
+  border: 2px solid var(--btn-edge, transparent);
+  border-radius: var(--radius-lg);
+  cursor: pointer;
+  transition:
+    border-color var(--motion-base) var(--ease-out),
+    transform var(--motion-fast) var(--ease-out);
+}
+
+.look-card:active {
+  transform: scale(var(--motion-press));
+}
+
+.look-card:hover {
+  border-color: var(--color-border);
+}
+
+.look-card[aria-pressed='true'] {
+  border-color: var(--color-accent);
+}
+
+.look-thumb {
+  display: flex;
+  gap: 4px;
+  height: 64px;
+  padding: 6px;
+  margin-bottom: 4px;
+  box-sizing: border-box;
+  /* Thumbnails show other tints, so they carry their own edge against this card. */
+  box-shadow: inset 0 0 0 1px var(--color-border);
+  transition: background-color var(--motion-slow) var(--ease-out);
+}
+
+.look-thumb > span,
+.look-thumb-btn {
+  transition: background-color var(--motion-slow) var(--ease-out);
+}
+
+.look-thumb-rail {
+  width: 14px;
+}
+
+.look-thumb-panel {
+  flex: 1;
+  display: flex;
+  align-items: flex-end;
+  justify-content: flex-end;
+  padding: 5px;
+}
+
+.look-thumb-btn {
+  width: 30px;
+  height: 11px;
+}
+
+.look-name {
+  font-weight: 600;
+}
+
+.theme-customize {
+  margin-top: 16px;
+  max-width: 720px;
+}
+
+.theme-customize > summary {
+  cursor: pointer;
+  width: max-content;
+  font-weight: 600;
+}
+
+.theme-customize > summary .card-sub {
+  font-weight: 400;
+  margin-left: 6px;
+}
+
+/* Accent chips and tint-pad cells are drawn like SwatchGrid's swatches (the row and block color
+   picker): rounded squares with a hairline edge and an offset accent ring when selected. */
+.accent-chip,
+.tint-pad > button {
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  cursor: pointer;
+}
+
+.accent-chip {
+  width: 24px;
+  height: 24px;
+}
+
+.accent-chip[aria-pressed='true'] {
+  box-shadow: 0 0 0 1px var(--color-bg), 0 0 0 3px var(--color-accent);
+}
+
+.accent-chip:active,
+.tint-pad > button:active {
+  transform: scale(var(--motion-press-small));
+}
+
+.tint-pad {
+  position: relative;
+  display: grid;
+  gap: 4px;
+  width: max-content;
+}
+
+.tint-pad > button:hover {
+  position: relative;
+  z-index: 1;
+}
+
+/* The selection ring is one element that glides to the picked cell (--pad-col/--pad-row, set by
+   ThemeStyleEditor) instead of jumping. Under reduced motion --motion-move makes the glide instant.
+   Each step is one 20px cell plus the 4px gap. */
+.tint-pad-ring {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 2;
+  width: 20px;
+  height: 20px;
+  border-radius: var(--radius);
+  pointer-events: none;
+  box-shadow: 0 0 0 1px var(--color-bg), 0 0 0 3px var(--color-accent);
+  transform: translate(calc(var(--pad-col) * 24px), calc(var(--pad-row) * 24px));
+  transition: transform calc(var(--motion-move) * var(--motion-slow)) var(--ease-spring);
+  animation: fade-in-quick 120ms var(--ease-out);
+}
+
 /* A row of buttons acting as one switch (the editor's Table | Layout | Patchbay). */
 /* Separate rounded buttons 2px apart, so the sliding fill (8px corners) fits whichever is current. */
 .segmented {
@@ -1000,7 +1240,7 @@ input[type='checkbox']:disabled {
 .btn.small {
   padding: 4px 8px;
   font-size: 12px;
-  border-radius: 6px;
+  border-radius: var(--radius);
 }
 
 .section-title {
@@ -3351,7 +3591,7 @@ table.data-table td.band-new-source input {
 }
 
 .segmented .slide-indicator {
-  border-radius: 8px;
+  border-radius: var(--radius-btn);
 }
 
 .settings-nav .slide-indicator {
@@ -3468,7 +3708,7 @@ table.data-table td.band-new-source input {
   color: var(--color-text-dim);
   background: color-mix(in srgb, var(--color-text) 8%, transparent);
   border: 1px solid var(--btn-edge, transparent);
-  border-radius: 8px;
+  border-radius: var(--radius-btn);
   transition:
     background-color var(--motion-base) var(--ease-out),
     transform var(--motion-base) var(--ease-out);

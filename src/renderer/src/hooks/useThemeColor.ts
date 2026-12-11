@@ -13,15 +13,18 @@ function readCssVar(property: string): string {
  *  Reading the token keeps the canvas on the same value as the DOM instead of a near-match that
  *  drifts.
  *
- *  Safe against effect ordering because useThemeSync writes `data-theme` in its IPC callback
+ *  Safe against effect ordering because useThemeSync writes the data attributes in its IPC callback
  *  rather than in an effect — see the comment there. */
 export function useThemeColor(property: string): string {
   const resolved = useThemeStore((s) => s.resolved)
+  // Accent and tint change the resolved colors too, without changing `resolved`.
+  const accent = useThemeStore((s) => s.accent)
+  const tints = useThemeStore((s) => s.tints)
   const [value, setValue] = useState(() => readCssVar(property))
 
   useEffect(() => {
     setValue(readCssVar(property))
-  }, [property, resolved])
+  }, [property, resolved, accent, tints])
 
   return value
 }

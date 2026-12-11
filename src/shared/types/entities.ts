@@ -154,6 +154,19 @@ export const APP_SETTINGS_KEYS = {
    *  explicit 'dark' into every database that predates it, so absence only ever means "fresh
    *  profile" — see parseThemePreference. */
   theme: 'theme',
+  /** AccentColor ('blue' …). Absent/garbage → 'blue'. See parseAccentColor. */
+  accentColor: 'accent_color',
+  /** CornerStyle: 'sharp' | 'soft' | 'round'. Absent/garbage → 'soft'. */
+  cornerStyle: 'corner_style',
+  /** SurfaceTint: 'neutral' | 'warm' | 'cool' | 'custom', one per mode. Absent/garbage → 'neutral'. */
+  surfaceTintDark: 'surface_tint_dark',
+  surfaceTintLight: 'surface_tint_light',
+  /** Integer string 0-359, the custom tint's hue, per mode. Absent/garbage → 220. See parseTintHue. */
+  surfaceTintHueDark: 'surface_tint_hue_dark',
+  surfaceTintHueLight: 'surface_tint_hue_light',
+  /** Integer string 0-100, the custom tint's strength, per mode. Absent/garbage → 60. */
+  surfaceTintStrengthDark: 'surface_tint_strength_dark',
+  surfaceTintStrengthLight: 'surface_tint_strength_light',
   berkleeFeaturesEnabled: 'berklee_features_enabled',
   /** '1' | '0'. Set to '1' when the first-run prompt pre-loads Berklee, so the home screen shows a
    *  one-time "Berklee studios are loaded" hint; '0' once dismissed or a setup is created. */
