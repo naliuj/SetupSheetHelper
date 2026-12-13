@@ -162,6 +162,8 @@ export default function App(): JSX.Element {
         </div>
       )}
       {view === 'home' && <Home />}
+      {/* The editor hides the top bar, so screen readers still need a heading to land on. */}
+      {view === 'setup' && <h1 className="visually-hidden">Setup Editor</h1>}
       {view === 'setup' && <SetupEditor />}
       {view === 'studioSetup' && <StudioSetupPage />}
       {view === 'settings' && <SettingsPage />}

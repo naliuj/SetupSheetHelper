@@ -829,7 +829,7 @@ export default function SetupToolbar({
           the promise, so the only trace was "Unsaved changes" never clearing. Unlike the other
           statuses it never shrinks (the slot keeps room for it), so it can't be squeezed to nothing. */}
       {anySaveError && !isSaving && (
-        <span className="card-sub toolbar-status" style={{ color: 'var(--color-danger)', flexShrink: 0 }} title={anySaveError.message}>
+        <span role="alert" className="card-sub toolbar-status" style={{ color: 'var(--color-danger)', flexShrink: 0 }} title={anySaveError.message}>
           Couldn&apos;t save — retrying
         </span>
       )}
