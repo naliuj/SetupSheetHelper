@@ -485,5 +485,15 @@ export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
       'Settings now lists its sections in a sidebar, grouped under App, Setup Sheets, Gear, and Data & Help. Buttons, menus, dialogs, switches and the gear dropdowns also move with subtle animations. The new Motion setting in Settings › Accessibility follows your Mac’s Reduce Motion setting, or choose Reduced for fades only.',
       'A studio without a room layout now opens Layout Mode with the same card as a studio without a patchbay, with Upload room layout… and Use a blank sheet. ⌘L only steps through modes that have something in them, and does nothing when a studio has neither. Fixes: band headings are shaded in the spreadsheet export as in the PDF, and scrolling to the end of a sheet with several bands no longer leaves a blank strip at the bottom or scrolls the toolbar away.'
     ]
+  },
+  {
+    version: '1.26.0',
+    date: '2026-12-13',
+    highlights: [
+      'The Setup Editor has a new layout. A labeled rail down the left holds Home, Table, Layout and Patchbay, Split View, Shortcuts and Settings, and one bar across the top holds the setup’s name, date, engineer, artist, notes and a new Export menu (PDF, Spreadsheet, Save as Studio). To keep Table, Layout and Patchbay as tabs in a header instead, choose Header under Settings › General › Editor toolbar.',
+      'Settings › Theme has six looks you can pick with one click (Default, Sunset, Ocean, Lavender, Forest and Rose), each with its own light and dark tint. Under Customize, set your own Accent color, Surface tint and Corners. Every window, the pop-out Layout window included, changes as you pick.',
+      'Buttons are softer and rounder across the app, and cards on the home screen have a colored badge, so studios, gear lists and setups are easy to tell apart. Settings › Keybinds shows a Mac keyboard that highlights every key with a shortcut: click a modifier key to see only its combos, or point at a key to see what it does.',
+      'Removing bands until only one is left turns the setup back into a normal session with no band divider. The band’s name, start time, notes and color are kept, and come back when you add a second band. Folders on the home screen are now the same size as the cards around them.'
+    ]
   }
 ]
