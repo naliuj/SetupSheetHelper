@@ -113,5 +113,12 @@ check('move a band up', show(B.moveBand(order, 2, 0)), '[Three] [One] a [Two] b 
 check('move onto itself is a no-op', B.moveBand(order, 1, 1), order)
 check('sheet without dividers is left alone', B.moveBand([row('a')], 0, 0).length, 1)
 
+// Back to one band: the lone divider is dropped and parked
+const lone = B.dropLoneDivider([row('Jazz', { instrumentType: B.BAND_DIVIDER, startTime: '7:00 pm', notes: 'n', color: null }), row('Bass')])
+check('lone divider dropped', show(lone.items), 'Bass')
+check('lone divider parked', lone.parked, { sourceName: 'Jazz', startTime: '7:00 pm', notes: 'n', color: null })
+check('two bands kept', B.dropLoneDivider(order).parked, null)
+check('rows above a lone divider kept', B.dropLoneDivider([row('a'), divider('X')]).parked, null)
+
 console.log(failures ? `\n${failures} check(s) failed.` : '\nAll checks passed.')
 process.exit(failures ? 1 : 0)

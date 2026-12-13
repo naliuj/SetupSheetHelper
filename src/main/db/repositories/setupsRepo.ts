@@ -1,4 +1,4 @@
-import type { EditorMode, Setup, SetupKind, SetupWithItems, TemplateSource } from '@shared/types/setup'
+import type { EditorMode, ParkedBand, Setup, SetupKind, SetupWithItems, TemplateSource } from '@shared/types/setup'
 import type { SetupsListFilter } from '@shared/types/ipc'
 import type { SetupColumnKey } from '@shared/constants/setupColumns'
 import {
@@ -42,6 +42,7 @@ interface SetupRow {
   column_order: string | null
   export_column_overrides: string | null
   session_notes: string | null
+  parked_band: string | null
   last_editor_mode: EditorMode
 }
 
@@ -65,6 +66,7 @@ function mapRow(row: SetupRow): Setup {
     columnOrder: parseColumnOrder(row.column_order),
     exportColumnOverrides: parseExportColumnOverrides(row.export_column_overrides),
     sessionNotes: row.session_notes,
+    parkedBand: parseParkedBand(row.parked_band),
     lastEditorMode: row.last_editor_mode
   }
 }
@@ -162,6 +164,21 @@ export function setExportColumnOverrides(id: number, overrides: ExportColumnOver
   getDb()
     .prepare('UPDATE setups SET export_column_overrides = ? WHERE id = ?')
     .run(serializeExportColumnOverrides(overrides), id)
+}
+
+function parseParkedBand(json: string | null): ParkedBand | null {
+  if (!json) return null
+  try {
+    return JSON.parse(json) as ParkedBand
+  } catch {
+    return null
+  }
+}
+
+export function setParkedBand(id: number, parked: ParkedBand | null): void {
+  getDb()
+    .prepare('UPDATE setups SET parked_band = ? WHERE id = ?')
+    .run(parked ? JSON.stringify(parked) : null, id)
 }
 
 export function setLastEditorMode(id: number, mode: EditorMode): void {

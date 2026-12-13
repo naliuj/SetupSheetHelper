@@ -182,6 +182,7 @@ const api: RendererApi = {
     setColumnOrder: (setupId, order) => ipcRenderer.invoke(IPC.setups.setColumnOrder, setupId, order),
     setExportColumnOverrides: (setupId, overrides) =>
       ipcRenderer.invoke(IPC.setups.setExportColumnOverrides, setupId, overrides),
+    setParkedBand: (setupId, parked) => ipcRenderer.invoke(IPC.setups.setParkedBand, setupId, parked),
     setLastEditorMode: (id, mode) => ipcRenderer.invoke(IPC.setups.setLastEditorMode, id, mode),
     remove: (id) => ipcRenderer.invoke(IPC.setups.remove, id),
     removeMany: (ids) => ipcRenderer.invoke(IPC.setups.removeMany, ids),

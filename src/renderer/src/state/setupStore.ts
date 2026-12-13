@@ -1,6 +1,6 @@
 import { create } from 'zustand'
 import { temporal } from 'zundo'
-import type { SetupItemDraft, SetupItemOutboardSlot, SetupWithItems } from '@shared/types/setup'
+import type { ParkedBand, SetupItemDraft, SetupItemOutboardSlot, SetupWithItems } from '@shared/types/setup'
 import {
   ALL_COLUMN_KEYS,
   parseColumnOrder,
@@ -10,7 +10,7 @@ import {
 import { useColumnPrefsStore } from './columnPrefsStore'
 import { useToastStore } from './toastStore'
 import { duplicateRows } from '@shared/utils/pairRows'
-import { BAND_DIVIDER, appendBand, bandRanges, isBandDivider, moveBand, type BandRange } from '@shared/utils/bands'
+import { BAND_DIVIDER, appendBand, bandRanges, dropLoneDivider, hasBands, isBandDivider, moveBand, type BandRange } from '@shared/utils/bands'
 
 /** Why the last save failed. `at` exists so a repeat of the same failure is a NEW value, which
  *  is what lets a retry re-arm rather than sitting idle behind an unchanged state slice. */
@@ -80,6 +80,8 @@ interface SetupState {
   artist: string | null
   /** Free-text session notes (tuning reference, mic-array spacing, or anything else). */
   sessionNotes: string | null
+  /** The first band's divider fields while the sheet is back to one band (see dropLoneDivider). */
+  parkedBand: ParkedBand | null
   folderId: number | null
   /** Off by default — students don't have access to faculty reserve gear. The sole gate for
    *  whether this setup can see it, regardless of which studio it belongs to. */
@@ -205,6 +207,7 @@ export function createSetupStore() {
   engineer: null,
   artist: null,
   sessionNotes: null,
+  parkedBand: null,
   folderId: null,
   facultyReserveEnabled: false,
   items: [],
@@ -235,6 +238,7 @@ export function createSetupStore() {
       engineer: setup.engineer,
       artist: setup.artist,
       sessionNotes: setup.sessionNotes,
+      parkedBand: setup.parkedBand,
       folderId: setup.folderId,
       facultyReserveEnabled: setup.facultyReserveEnabled,
       items: setup.items,
@@ -422,11 +426,15 @@ export function createSetupStore() {
 
   removeItems: (ids) => {
     const removing = new Set(ids)
+    const { items: remaining, parked } = dropLoneDivider(get().items.filter((item) => !removing.has(item.id)))
+    // The dropped divider is the first row left; the undo toast brings it back with the rest.
+    if (parked) removing.add(get().items.find((item) => !removing.has(item.id))!.id)
     const removedAt = get().items.flatMap((item, index) => (removing.has(item.id) ? [{ item, index }] : []))
     set((state) => {
       const selectedItemIds = new Set([...state.selectedItemIds].filter((id) => !removing.has(id)))
       return {
-        items: state.items.filter((item) => !removing.has(item.id)),
+        items: remaining,
+        ...(parked ? { parkedBand: parked, collapsedBands: new Set<number>(), focusedBand: null, activeBand: null } : {}),
         selectedItemIds,
         selectionAnchorId:
           state.selectionAnchorId != null && removing.has(state.selectionAnchorId) ? null : state.selectionAnchorId,
@@ -616,6 +624,7 @@ export function createSetupStore() {
     }),
 
   addBand: (source) => {
+    const parked = hasBands(get().items) ? null : get().parkedBand
     const makeDivider = (name: string): SetupItemDraft => ({
       id: newDraftId(),
       instrumentType: BAND_DIVIDER,
@@ -634,7 +643,9 @@ export function createSetupStore() {
       color: null,
       groupId: null,
       startTime: null,
-      copyKey: null
+      copyKey: null,
+      // appendBand makes the "Band 1" divider first, so only it picks up the parked band.
+      ...(name === 'Band 1' && parked ? parked : {})
     })
     const { items, dividerId } = appendBand(
       get().items,
@@ -651,7 +662,15 @@ export function createSetupStore() {
       () => crypto.randomUUID()
     )
     const last = bandRanges(items).length - 1
-    set({ items, isDirty: true, selectedItemIds: new Set(), selectionAnchorId: null, focusedBand: null, activeBand: last })
+    set({
+      items,
+      parkedBand: parked ? null : get().parkedBand,
+      isDirty: true,
+      selectedItemIds: new Set(),
+      selectionAnchorId: null,
+      focusedBand: null,
+      activeBand: last
+    })
     get().scrollToBand(last)
     return dividerId
   },
@@ -692,10 +711,10 @@ export function createSetupStore() {
 
   removeBandDivider: (dividerId) =>
     set((state) => {
-      let items = state.items.filter((item) => item.id !== dividerId)
-      // A lone leftover "Band 1" divider would make a one-band sheet look like a multi-band one.
-      if (items.filter(isBandDivider).length === 1 && isBandDivider(items[0])) items = items.slice(1)
-      return { items, isDirty: true, collapsedBands: new Set(), focusedBand: null, activeBand: null }
+      const { items, parked } = dropLoneDivider(state.items.filter((item) => item.id !== dividerId))
+      // "Remove divider" on a one-band sheet parks the divider it removes.
+      const parkedBand = parked ?? dropLoneDivider(state.items).parked ?? state.parkedBand
+      return { items, parkedBand, isDirty: true, collapsedBands: new Set(), focusedBand: null, activeBand: null }
     }),
 
   toggleBandCollapsed: (band) =>
@@ -750,6 +769,7 @@ export function createSetupStore() {
       await window.api.setups.setVisibleColumns(setupId, live().visibleColumns)
       await window.api.setups.setColumnOrder(setupId, live().columnOrder)
       await window.api.setups.setExportColumnOverrides(setupId, live().exportColumnOverrides)
+      await window.api.setups.setParkedBand(setupId, state.parkedBand)
 
       const itemsBeforeSave = state.items
       const saved = await window.api.setups.saveItems(
@@ -824,6 +844,7 @@ export function createSetupStore() {
         after.artist !== state.artist ||
         after.facultyReserveEnabled !== state.facultyReserveEnabled ||
         after.sessionNotes !== state.sessionNotes ||
+        after.parkedBand !== state.parkedBand ||
         // Undo/redo can change it without a write-through, so a change after it was sent above
         // still needs another save.
         after.outboardColumnCount !== state.outboardColumnCount
@@ -883,6 +904,7 @@ export function createSetupStore() {
         engineer: state.engineer,
         artist: state.artist,
         sessionNotes: state.sessionNotes,
+        parkedBand: state.parkedBand,
         facultyReserveEnabled: state.facultyReserveEnabled
       }),
       // Without an equality check zundo snapshots on EVERY set() — selection clicks,
@@ -897,6 +919,7 @@ export function createSetupStore() {
         past.engineer === current.engineer &&
         past.artist === current.artist &&
         past.sessionNotes === current.sessionNotes &&
+        past.parkedBand === current.parkedBand &&
         past.facultyReserveEnabled === current.facultyReserveEnabled,
       limit: 100
     }
