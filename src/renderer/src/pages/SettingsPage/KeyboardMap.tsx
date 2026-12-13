@@ -161,6 +161,10 @@ export default function KeyboardMap({ onSelectAction }: { onSelectAction?: (id: 
       <p className="card-sub">
         {active && byKey.has(active) ? describe(active) : 'Turn on ⌘, ⇧ or ⌥ to see shortcuts that use them.'}
       </p>
+      {/* Toggling a modifier swaps which keys are buttons; say how many shortcuts the map now shows. */}
+      <p className="visually-hidden" aria-live="polite">
+        {[...byKey.values()].reduce((n, a) => n + a.length, 0)} shortcuts shown
+      </p>
       {unplaced.length > 0 && <p className="card-sub">Not shown on the map: {unplaced.join(', ')}</p>}
     </div>
   )
