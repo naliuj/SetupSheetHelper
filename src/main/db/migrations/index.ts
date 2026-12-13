@@ -57,6 +57,7 @@ import { run as channelPresetPairKey } from './050_channel_preset_pair_key'
 import { run as bands } from './051_bands'
 import { run as stereoMicQuantities } from './052_stereo_mic_quantities'
 import { run as nevePreamps } from './053_neve_preamps'
+import { run as parkedBand } from './054_parked_band'
 
 import type { MigrationContext } from '../migrate'
 
@@ -134,5 +135,6 @@ export const MIGRATIONS: Migration[] = [
   { version: 50, run: channelPresetPairKey },
   { version: 51, run: bands },
   { version: 52, run: stereoMicQuantities },
-  { version: 53, run: nevePreamps }
+  { version: 53, run: nevePreamps },
+  { version: 54, run: parkedBand }
 ]

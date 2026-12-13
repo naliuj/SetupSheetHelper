@@ -156,7 +156,12 @@ export interface Setup {
   /** Free-text session notes (tuning reference, mic-array spacing, or anything else) — deliberately
    *  unstructured. Null/blank means nothing to show in Setup Settings or on the PDF export. */
   sessionNotes: string | null
+  /** The last band's divider fields, kept when the sheet drops back to one band so adding a
+   *  second band restores them. Null when nothing is parked. */
+  parkedBand: ParkedBand | null
 }
+
+export type ParkedBand = Pick<SetupItem, 'sourceName' | 'startTime' | 'notes' | 'color'>
 
 export interface SetupWithItems extends Setup {
   items: SetupItem[]

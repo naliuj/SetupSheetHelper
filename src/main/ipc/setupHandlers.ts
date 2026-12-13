@@ -8,7 +8,7 @@ import {
   type SetupsListFilter
 } from '@shared/types/ipc'
 import type { ExportColumnOverrides, SetupColumnKey } from '@shared/constants/setupColumns'
-import type { EditorMode } from '@shared/types/setup'
+import type { EditorMode, ParkedBand } from '@shared/types/setup'
 import * as setupsRepo from '../db/repositories/setupsRepo'
 import * as setupItemsRepo from '../db/repositories/setupItemsRepo'
 import { exportSetupsToFile, importSetups, pickAndParseSetupImportFile } from '../setups/exportImport'
@@ -72,6 +72,9 @@ export function registerSetupHandlers(): void {
   )
   ipcMain.handle(IPC.setups.setExportColumnOverrides, (_e, setupId: number, overrides: ExportColumnOverrides) =>
     setupsRepo.setExportColumnOverrides(setupId, overrides)
+  )
+  ipcMain.handle(IPC.setups.setParkedBand, (_e, setupId: number, parked: ParkedBand | null) =>
+    setupsRepo.setParkedBand(setupId, parked)
   )
   ipcMain.handle(IPC.setups.setLastEditorMode, (_e, id: number, mode: EditorMode) =>
     setupsRepo.setLastEditorMode(id, mode)

@@ -11,7 +11,7 @@
  *  Multi Setup's Compare settled on. Pure functions, shared by the renderer and main's PDF export so both read the same
  *  way; scripts/check_bands.mjs tests them. */
 
-import type { SetupItemOutboardSlot } from '../types/setup'
+import type { ParkedBand, SetupItemOutboardSlot } from '../types/setup'
 import type { SetupColumnKey } from '../constants/setupColumns'
 
 export const BAND_DIVIDER = 'band_divider'
@@ -112,6 +112,15 @@ export function appendBand<T extends BandItem>(
   }
   const divider = makeDivider(`Band ${ranges.length + 1}`)
   return { items: [...next, divider, ...copies], dividerId: divider.id }
+}
+
+/** A sheet left with one band goes back to a plain sheet: its lone divider is dropped and its
+ *  name, start time, notes and color are returned to park, so a later "Add band" restores them. */
+export function dropLoneDivider<T extends BandItem & ParkedBand>(items: T[]): { items: T[]; parked: ParkedBand | null } {
+  const first = items[0]
+  if (!first || !isBandDivider(first) || items.filter(isBandDivider).length !== 1) return { items, parked: null }
+  const { sourceName, startTime, notes, color } = first
+  return { items: items.slice(1), parked: { sourceName, startTime, notes, color } }
 }
 
 /** Moves band `from` (its divider and rows, as one block) to position `to` in the band order.

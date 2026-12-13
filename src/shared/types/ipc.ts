@@ -30,6 +30,7 @@ import type { ContrastPreference, MotionPreference } from '../constants/accessib
 import type { HapticPattern } from '../constants/haptics'
 import type {
   EditorMode,
+  ParkedBand,
   Folder,
   FolderScope,
   MarkData,
@@ -155,6 +156,7 @@ export const IPC = {
     setVisibleColumns: 'setups:setVisibleColumns',
     setColumnOrder: 'setups:setColumnOrder',
     setExportColumnOverrides: 'setups:setExportColumnOverrides',
+    setParkedBand: 'setups:setParkedBand',
     setLastEditorMode: 'setups:setLastEditorMode',
     remove: 'setups:remove',
     removeMany: 'setups:removeMany',
@@ -1035,6 +1037,7 @@ export interface RendererApi {
     setVisibleColumns(setupId: number, columns: SetupColumnKey[]): Promise<void>
     setColumnOrder(setupId: number, order: SetupColumnKey[]): Promise<void>
     setExportColumnOverrides(setupId: number, overrides: ExportColumnOverrides): Promise<void>
+    setParkedBand(setupId: number, parked: ParkedBand | null): Promise<void>
     setLastEditorMode(id: number, mode: EditorMode): Promise<void>
     remove(id: number): Promise<void>
     removeMany(ids: number[]): Promise<void>
