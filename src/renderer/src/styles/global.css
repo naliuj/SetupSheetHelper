@@ -757,9 +757,10 @@ input[type='checkbox']:disabled {
 }
 
 /* A mode with nothing to show yet (no room layout / patchbay drawing): grayed but still
-   clickable, since clicking it opens the upload prompt. Not while it's the open mode. */
-.mode-missing:not([aria-pressed='true']) {
-  opacity: 0.5;
+   clickable, since clicking it opens the upload prompt. Not while it's the open mode. Only the
+   icon fades: the label is already the dim text color, and fading it would drop below 4.5:1. */
+.mode-missing:not([aria-pressed='true']) svg {
+  opacity: 0.35;
 }
 
 .rail-btn {
