@@ -52,7 +52,7 @@ const SHIFTED: Record<string, string> = {
   ')': '0', _: '-', '+': '=', '{': '[', '}': ']', '|': '\\', ':': ';', '"': "'", '<': ',', '>': '.', '?': '/'
 }
 
-/** On-screen Mac keyboard for Settings → Keybinds: highlights the keys bound under the chosen
+/** On-screen Mac keyboard for Settings → Keybinds' map popover: highlights the keys bound under the chosen
  *  modifiers (exact match, so no modifiers on shows bare-key shortcuts). */
 export default function KeyboardMap({ onSelectAction }: { onSelectAction?: (id: string) => void }): JSX.Element {
   const overrides = useKeybindPrefsStore((s) => s.overrides)
@@ -147,7 +147,7 @@ export default function KeyboardMap({ onSelectAction }: { onSelectAction?: (id: 
   }
 
   return (
-    <div role="group" aria-labelledby={titleId} style={{ marginBottom: 20 }}>
+    <div role="group" aria-labelledby={titleId} style={{ marginBottom: 0 }}>
       <div id={titleId} className="section-title" style={{ marginTop: 0 }}>
         Keyboard map
       </div>
@@ -159,7 +159,7 @@ export default function KeyboardMap({ onSelectAction }: { onSelectAction?: (id: 
         ))}
       </div>
       <p className="card-sub">
-        {active && byKey.has(active) ? describe(active) : 'Turn on ⌘, ⇧ or ⌥ to see shortcuts that use them.'}
+        {active && byKey.has(active) ? describe(active) : 'Turn on ⌘, ⇧ or ⌥ to see shortcuts that use them. Click a key to search for it.'}
       </p>
       {/* Toggling a modifier swaps which keys are buttons; say how many shortcuts the map now shows. */}
       <p className="visually-hidden" aria-live="polite">

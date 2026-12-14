@@ -3870,7 +3870,253 @@ button.kbd-bound:hover,
 button.kbd-mod.on:hover {
   background: color-mix(in srgb, var(--color-accent) 88%, #fff);
 }
-.keybind-row-highlight {
-  outline: 2px solid var(--color-accent);
-  outline-offset: 2px;
+/* Settings → Keybinds: toolbar, the grouped table, the in-cell recorder and the map popover. */
+.keybind-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 12px 0;
+}
+.keybind-search {
+  position: relative;
+  display: flex;
+  align-items: center;
+  flex: 0 1 240px;
+  min-width: 160px;
+  color: var(--color-text-dim);
+}
+.keybind-search svg {
+  position: absolute;
+  left: 8px;
+  pointer-events: none;
+}
+.keybind-search input {
+  width: 100%;
+  padding: 5px 8px 5px 26px;
+  font-size: 13px;
+}
+.keybind-toolbar .btn.small {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.keybind-pressed {
+  background: color-mix(in srgb, var(--color-accent) 25%, transparent);
+}
+.keybind-filters {
+  display: flex;
+  gap: 6px;
+}
+.keybind-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--btn-edge, transparent);
+  background: color-mix(in srgb, var(--color-text) 8%, transparent);
+  color: var(--color-text);
+  font-size: 12px;
+  font-weight: 500;
+}
+.keybind-chip.on {
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+}
+.keybind-chip-count {
+  margin-left: 4px;
+  font-weight: 500;
+  color: var(--color-text-dim);
+}
+.keybind-chip.on .keybind-chip-count {
+  color: inherit;
+  opacity: 0.8;
+}
+.keybind-chip.on .keybind-warn-icon {
+  color: inherit;
+}
+.keybind-warn-icon {
+  color: var(--color-warning);
+  flex: none;
+}
+.keybind-map-anchor {
+  position: relative;
+}
+.keybind-map-popover {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 30;
+  padding: 12px 14px;
+  background: var(--color-surface-raised);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  box-shadow: 0 10px 30px var(--color-shadow);
+}
+.keybind-map-popover .card-sub {
+  max-width: 560px;
+}
+.keybind-table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 13px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  overflow: clip;
+}
+.keybind-table th,
+.keybind-table td {
+  padding: 5px 12px;
+  text-align: left;
+  vertical-align: middle;
+  border-bottom: 1px solid var(--color-border);
+}
+.keybind-table thead th {
+  padding: 0 12px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--color-text-dim);
+  background: var(--color-surface-alt);
+}
+.keybind-table tbody:last-child tr:last-child > * {
+  border-bottom: 0;
+}
+.keybind-sort {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 7px 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+}
+.keybind-group th {
+  padding: 6px 12px;
+  font-size: 12px;
+  font-weight: 600;
+  background: var(--color-surface-alt);
+}
+.keybind-action {
+  font-weight: 400;
+  width: 40%;
+}
+.keybind-conflict {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 2px;
+  font-size: 12px;
+  color: var(--color-warning);
+}
+.keybind-combo-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 26px;
+  padding: 2px 6px;
+  margin-left: -6px;
+  border: 1px solid transparent;
+  border-radius: var(--radius);
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.keybind-combo-btn:hover {
+  background: color-mix(in srgb, var(--color-text) 8%, transparent);
+}
+.keybind-combo {
+  display: inline-block;
+  padding: 1px 6px;
+  border-radius: 5px;
+  border: 1px solid var(--color-border);
+  border-bottom-width: 2px;
+  background: var(--color-surface-alt);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+}
+.keybind-notset {
+  font-size: 12px;
+  font-style: italic;
+  color: var(--color-text-dim);
+}
+input.keybind-recorder {
+  width: 150px;
+  padding: 4px 8px;
+  font-size: 12px;
+  border: 2px solid var(--color-accent);
+  cursor: default;
+}
+input.keybind-recorder.invalid {
+  border-color: var(--color-danger);
+}
+.keybind-recording > * {
+  background: color-mix(in srgb, var(--color-accent) 10%, transparent);
+}
+.keybind-recording:not(.keybind-hint-row) > * {
+  border-bottom: 0;
+}
+.keybind-hint {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 12px;
+  color: var(--color-text-dim);
+}
+.keybind-hint > span {
+  flex: 1;
+}
+.keybind-error {
+  color: var(--color-danger);
+}
+.keybind-link {
+  border: 0;
+  background: none;
+  padding: 0;
+  color: var(--color-accent);
+  font: inherit;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.keybind-dim {
+  color: var(--color-text-dim);
+}
+.keybind-changed {
+  color: var(--color-accent);
+  font-weight: 600;
+}
+.keybind-table .keybind-reset-cell {
+  width: 30px;
+  padding: 0 6px;
+}
+.keybind-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius);
+  background: none;
+  color: var(--color-text-dim);
+  cursor: pointer;
+}
+.keybind-icon-btn:hover {
+  background: color-mix(in srgb, var(--color-text) 10%, transparent);
+  color: var(--color-text);
+}
+.keybind-table .keybind-empty {
+  padding: 16px 12px;
+  text-align: center;
+}
+.keybind-menu-sep {
+  height: 1px;
+  margin: 4px 6px;
+  background: var(--color-border);
 }
