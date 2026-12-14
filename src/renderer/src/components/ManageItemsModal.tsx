@@ -240,6 +240,14 @@ export default function ManageItemsModal({
   const [moveDialog, setMoveDialog] = useState<{ items: ManagedItem[]; target: number | null | undefined } | null>(null)
   const [previewImpact, setPreviewImpact] = useState<StudioDeleteImpact | null>(null)
   const columnsRef = useRef<HTMLDivElement>(null)
+  const newFolderButton = useRef<HTMLButtonElement>(null)
+
+  // For actions that remove the button that was used (Deselect all, a confirmed delete or move):
+  // focus goes to the toolbar instead of falling out of the dialog. A frame later, so it runs after
+  // a closing dialog's own focus restore finds its opener gone.
+  function refocusToolbar(): void {
+    requestAnimationFrame(() => newFolderButton.current?.focus())
+  }
 
   // A folder deleted (or emptied out by "Move contents up") closes its column and every one after it.
   const cut = path.findIndex((id) => !folders.some((f) => f.id === id))
@@ -391,6 +399,7 @@ export default function ManageItemsModal({
     await onDelete(itemDialog.item.kind, itemDialog.item)
     clearSelection()
     setItemDialog(null)
+    refocusToolbar()
   }
 
   async function handleBulkDeleteClick(): Promise<void> {
@@ -412,6 +421,7 @@ export default function ManageItemsModal({
     await onBulkDelete(bulkDeleteDialog.items)
     clearSelection()
     setBulkDeleteDialog(null)
+    refocusToolbar()
   }
 
   async function confirmMove(): Promise<void> {
@@ -419,6 +429,7 @@ export default function ManageItemsModal({
     await moveItems(moveDialog.items, moveDialog.target)
     clearSelection()
     setMoveDialog(null)
+    refocusToolbar()
   }
 
   function openCreateDialog(parentId: number | null): void {
@@ -447,6 +458,7 @@ export default function ManageItemsModal({
     if (folderDialog?.kind !== 'delete') return
     await onDeleteFolderRecursive(folderDialog.id)
     setFolderDialog(null)
+    refocusToolbar()
   }
 
   async function handleMoveContentsUp(): Promise<void> {
@@ -464,6 +476,7 @@ export default function ManageItemsModal({
       return
     }
     setFolderDialog(null)
+    refocusToolbar()
   }
 
   function folderPathLabel(folderId: number | null): string {
@@ -644,7 +657,11 @@ export default function ManageItemsModal({
       <div className="modal manage-modal" {...dialog} onClick={(e) => e.stopPropagation()}>
         <h2 style={{ marginTop: 0 }}>{title}</h2>
         <div className="manage-toolbar">
-          <button className="btn small" onClick={() => openCreateDialog(openPath[openPath.length - 1] ?? null)}>
+          <button
+            ref={newFolderButton}
+            className="btn small"
+            onClick={() => openCreateDialog(openPath[openPath.length - 1] ?? null)}
+          >
             + New folder
           </button>
           {itemsHere.length > 0 && (
@@ -653,7 +670,13 @@ export default function ManageItemsModal({
             </button>
           )}
           {hasSelection && (
-            <button className="btn small" onClick={clearSelection}>
+            <button
+              className="btn small"
+              onClick={() => {
+                clearSelection()
+                refocusToolbar()
+              }}
+            >
               Deselect all
             </button>
           )}
