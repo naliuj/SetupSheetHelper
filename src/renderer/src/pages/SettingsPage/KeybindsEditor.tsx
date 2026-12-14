@@ -193,7 +193,7 @@ export default function KeybindsEditor(): JSX.Element {
     if (e.key === 'Escape') {
       setKeySearching(false)
       setHeld('')
-      keySearchButton.current?.focus()
+      focusKeySearchSlot()
       return
     }
     const combo = normalizeKeyEvent(e.nativeEvent)
@@ -204,6 +204,13 @@ export default function KeybindsEditor(): JSX.Element {
     setKeyQuery(combo)
     setKeySearching(false)
     setHeld('')
+    focusKeySearchSlot()
+  }
+
+  // The recorder, the key-search button and the shortcut chip take turns in one spot, sharing
+  // keySearchButton; wait a frame so the one replacing the recorder is mounted.
+  function focusKeySearchSlot(): void {
+    requestAnimationFrame(() => keySearchButton.current?.focus())
   }
 
   function openMenu(id: string, x: number, y: number, opener: HTMLElement | null): void {
@@ -371,12 +378,13 @@ export default function KeybindsEditor(): JSX.Element {
           />
         ) : keyQuery != null ? (
           <button
+            ref={keySearchButton}
             type="button"
             className="btn small keybind-keyquery"
             aria-label={`Showing shortcut ${formatCombo(keyQuery)}. Clear`}
             onClick={() => {
               setKeyQuery(null)
-              requestAnimationFrame(() => keySearchButton.current?.focus())
+              focusKeySearchSlot()
             }}
           >
             <kbd className="keybind-combo">{formatCombo(keyQuery)}</kbd>

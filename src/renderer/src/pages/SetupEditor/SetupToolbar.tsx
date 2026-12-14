@@ -208,8 +208,10 @@ export default function SetupToolbar({
   const [patchbayMissing, setPatchbayMissing] = useState(false)
   useEffect(() => {
     let cancelled = false
+    // The file lookup alone: getForStudio would also run jack detection on an uncached drawing.
     const check = (): void => {
-      void studioHasPatchbay().then((has) => !cancelled && setPatchbayMissing(!has))
+      if (!studioId) return setPatchbayMissing(true)
+      void window.api.patchbay.getFileForStudio(studioId).then((file) => !cancelled && setPatchbayMissing(!file))
     }
     check()
     const unsubscribe = window.api.patchbay.onChanged(check)
@@ -217,7 +219,6 @@ export default function SetupToolbar({
       cancelled = true
       unsubscribe()
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [studioId])
 
   /** Flattens this setup's patchbay for an export, first saving any cable edit still waiting on
