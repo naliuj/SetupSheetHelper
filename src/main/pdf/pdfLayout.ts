@@ -170,8 +170,13 @@ function mergeRuns(line: Run[]): Run[] {
   return out
 }
 
+/** Width as drawText lays it out: pdf-lib's widthOfTextAtSize subtracts kerning pairs, but drawText
+ *  draws without kerning, so measuring a whole run would start the next run too far left. */
+export const drawnWidth = (font: PDFFont, text: string, size: number): number =>
+  [...text].reduce((w, ch) => w + font.widthOfTextAtSize(ch, size), 0)
+
 export const runsWidth = (line: Run[], fontFor: FontFor, size: number): number =>
-  line.reduce((w, r) => w + fontFor(r).widthOfTextAtSize(r.text, size), 0)
+  line.reduce((w, r) => w + drawnWidth(fontFor(r), r.text, size), 0)
 
 /** wrapText for styled runs: same greedy wrap, but a word may span runs (`**Ki**ck`) and each
  *  piece is measured in its own font. A space keeps the style of the run it was typed in, so an

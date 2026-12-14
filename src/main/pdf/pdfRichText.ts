@@ -1,7 +1,7 @@
 import type { PDFFont, PDFPage, RGB } from 'pdf-lib'
 import type { Token, Tokens } from 'marked'
 import { lexBlocks, runsOf, type Run } from '@shared/utils/markdown'
-import { wrapRuns, type FontFor } from './pdfLayout'
+import { drawnWidth, wrapRuns, type FontFor } from './pdfLayout'
 
 /** Draws one wrapped line of styled runs starting at (x, y), each run in its own font, with
  *  underline and strikethrough as drawn lines (Helvetica has no styles for those). Returns the
@@ -18,7 +18,7 @@ export function drawRuns(
   let cursor = x
   for (const run of line) {
     const font = fontFor(run)
-    const w = font.widthOfTextAtSize(run.text, size)
+    const w = drawnWidth(font, run.text, size)
     page.drawText(run.text, { x: cursor, y, size, font, color })
     const thickness = Math.max(0.5, size * 0.06)
     if (run.underline) {

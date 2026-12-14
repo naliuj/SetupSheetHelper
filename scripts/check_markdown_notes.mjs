@@ -14,7 +14,7 @@ import { join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { build } from 'esbuild'
 import ExcelJS from 'exceljs'
-import { PDFArray, PDFDocument, PDFName, decodePDFRawStream } from 'pdf-lib'
+import { PDFArray, PDFDocument, PDFName, StandardFonts, decodePDFRawStream } from 'pdf-lib'
 
 const root = fileURLToPath(new URL('..', import.meta.url))
 const dir = mkdtempSync(join(tmpdir(), 'markdown-notes-'))
@@ -243,6 +243,33 @@ console.log('\nPDF')
   check('and repeats its header row there', later.every((p) => p.texts.includes('Ch')), true)
   check('plain notes print unchanged', texts.includes('Snare top, 2 * 3 [Building Office]'), true)
   check('formatted notes print their text', ['in', 'out', 'old'].every((t) => texts.some((s) => s.includes(t))), true)
+}
+{
+  // Runs on one line are drawn one after another, so each must start where the last one's drawn
+  // (unkerned) text ends, or the space at the boundary is covered: "Trackbass", "anoverdub".
+  const doc = await exportPdf(
+    setupWith([plainRow], 'Track **bass and piano** together first, then drums and sax. Vocal is an <u>overdub</u>, ~~no click~~ click at 132.'),
+    'spaces.pdf'
+  )
+  const fonts = { Helvetica: await doc.embedFont(StandardFonts.Helvetica), 'Helvetica-Bold': await doc.embedFont(StandardFonts.HelveticaBold) }
+  const page = doc.getPages()[0]
+  const contents = page.node.get(PDFName.of('Contents'))
+  const ops = (contents instanceof PDFArray ? contents.asArray() : [contents])
+    .map((ref) => Buffer.from(decodePDFRawStream(doc.context.lookup(ref)).decode()).toString('latin1'))
+    .join('\n')
+  const fontKeys = page.node.Resources().lookup(PDFName.of('Font'))
+  const runs = [...ops.matchAll(/\/(\S+) ([\d.]+) Tf[\s\S]*?1 0 0 1 ([-\d.]+) ([-\d.]+) Tm\s*<([0-9A-Fa-f]*)> Tj/g)].map((m) => ({
+    font: doc.context.lookup(fontKeys.get(PDFName.of(m[1]))).get(PDFName.of('BaseFont')).decodeText(),
+    size: Number(m[2]),
+    x: Number(m[3]),
+    y: Number(m[4]),
+    text: Buffer.from(m[5], 'hex').toString('latin1')
+  }))
+  const line = runs.filter((r) => r.y === runs.find((s) => s.text.startsWith('Track'))?.y)
+  const lineText = line.map((r) => r.text).join('')
+  check('a formatted run keeps the spaces around it', ['Track bass', 'an overdub', 'overdub, no click click'].every((t) => lineText.includes(t)), true)
+  const unkerned = (r) => [...r.text].reduce((w, ch) => w + fonts[r.font].widthOfTextAtSize(ch, r.size), 0)
+  check('each run starts where the one before it ends', line.slice(1).every((r, i) => Math.abs(r.x - line[i].x - unkerned(line[i])) < 0.01), true)
 }
 
 async function exportXlsx(setup, name) {
