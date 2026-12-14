@@ -75,6 +75,10 @@ export const KEYBIND_ACTIONS: KeybindActionDef[] = [
     scope: 'global',
     defaultCombo: 'CmdOrCtrl+L'
   },
+  // Straight to a mode, beside Cmd+L's cycle (which stays, so nobody's habit breaks).
+  { id: 'mode-table', label: 'Table Mode', category: 'File', scope: 'global', defaultCombo: 'CmdOrCtrl+1' },
+  { id: 'mode-layout', label: 'Layout Mode', category: 'File', scope: 'global', defaultCombo: 'CmdOrCtrl+2' },
+  { id: 'mode-patchbay', label: 'Patchbay Mode', category: 'File', scope: 'global', defaultCombo: 'CmdOrCtrl+3' },
   // No default: the obvious combos are taken. Assign one in Settings → Keybinds.
   {
     id: 'toggle-patchbay-mode',

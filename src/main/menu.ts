@@ -65,6 +65,9 @@ export function installAppMenu(): void {
         { label: 'Export Spreadsheet…', click: () => send('export-spreadsheet') },
         { type: 'separator' },
         { label: 'Next Mode (Table, Layout, Patchbay)', click: () => send('toggle-mode') },
+        { label: 'Table Mode', click: () => send('mode-table') },
+        { label: 'Layout Mode', click: () => send('mode-layout') },
+        { label: 'Patchbay Mode', click: () => send('mode-patchbay') },
         { label: 'Toggle Patchbay Mode', click: () => send('toggle-patchbay-mode') },
         ...(isMac ? [] : [{ type: 'separator' } as const, { role: 'quit' } as const])
       ]
