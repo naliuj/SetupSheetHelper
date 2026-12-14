@@ -756,6 +756,12 @@ input[type='checkbox']:disabled {
   flex: 1;
 }
 
+/* A mode with nothing to show yet (no room layout / patchbay drawing): grayed but still
+   clickable, since clicking it opens the upload prompt. Not while it's the open mode. */
+.mode-missing:not([aria-pressed='true']) {
+  opacity: 0.5;
+}
+
 .rail-btn {
   width: 62px;
   padding: 8px 0;
@@ -2918,6 +2924,11 @@ input[type='checkbox']:focus-visible {
   display: flex;
   align-items: center;
   gap: 4px;
+  /* Solid, so the see-through buttons stay readable over a zoomed-in white PDF. */
+  padding: 4px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface-raised);
 }
 
 .markup-toolbar {
@@ -3093,13 +3104,17 @@ input[type='checkbox']:focus-visible {
   user-select: none;
 }
 
-.patchbay-hint {
+/* The usage hint in the bottom-left of the Layout and Patchbay canvases. */
+.canvas-hint {
   position: absolute;
   bottom: 8px;
   left: 8px;
   z-index: 10;
+  padding: 2px 8px;
   font-size: 12px;
   color: var(--color-text-dim);
+  background: var(--color-surface-raised);
+  border-radius: var(--radius);
   user-select: none;
   pointer-events: none;
 }

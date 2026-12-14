@@ -41,7 +41,7 @@ interface PdfLayoutPrefsState {
 
 export const usePdfLayoutPrefsStore = create<PdfLayoutPrefsState>((set) => ({
   gridStyle: 'full',
-  zebraStripes: false,
+  zebraStripes: true,
   headerShaded: false,
   accentColor: null,
   dateFormat: 'us',
@@ -62,7 +62,8 @@ export const usePdfLayoutPrefsStore = create<PdfLayoutPrefsState>((set) => ({
     ])
     set({
       gridStyle: parsePdfGridStyle(grid),
-      zebraStripes: parsePdfBoolSetting(zebra),
+      // On unless turned off: never-set reads as on.
+      zebraStripes: zebra !== '0',
       headerShaded: parsePdfBoolSetting(header),
       accentColor: parsePdfAccentColor(accent),
       dateFormat: parsePdfDateFormat(date),

@@ -202,6 +202,24 @@ export default function SetupToolbar({
     return studioId ? (await window.api.patchbay.getForStudio(studioId)) != null : false
   }
 
+  // Grays out the mode buttons with nothing to show. Layout's flag is live because its canvas
+  // stays mounted; Patchbay's canvas mounts only once visited, so it's checked here.
+  const layoutMissing = useLayoutStoreState((s) => s.layoutMissing)
+  const [patchbayMissing, setPatchbayMissing] = useState(false)
+  useEffect(() => {
+    let cancelled = false
+    const check = (): void => {
+      void studioHasPatchbay().then((has) => !cancelled && setPatchbayMissing(!has))
+    }
+    check()
+    const unsubscribe = window.api.patchbay.onChanged(check)
+    return () => {
+      cancelled = true
+      unsubscribe()
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [studioId])
+
   /** Flattens this setup's patchbay for an export, first saving any cable edit still waiting on
    *  autosave — the picture is drawn from the database, not from the editor's canvas. */
   async function capturePatchbay(currentSetupId: number, monochrome: boolean): Promise<PatchbayImageResult> {
@@ -517,10 +535,17 @@ export default function SetupToolbar({
   /** The Table | Layout | Patchbay switch. Entering Layout Mode while it's popped out would set a
    *  mode SetupEditor deliberately doesn't mount anything for; the Layout button is disabled then,
    *  and this covers any other caller. */
-  function requestMode(next: EditorMode): void {
-    if (next === mode) return
-    if (next === 'layout' && isPoppedOutNow(setupStoreApi.getState().setupId)) return
+  function requestMode(next: EditorMode): boolean {
+    if (next === mode) return false
+    if (next === 'layout' && isPoppedOutNow(setupStoreApi.getState().setupId)) return false
     onToggleMode(next)
+    return true
+  }
+
+  /** Cmd+1/2/3: the mode button's click, plus the screen reader line Cmd+L gives. */
+  function requestModeByKey(next: EditorMode): void {
+    if (requestMode(next))
+      useToastStore.getState().announce(`${next === 'patchbay' ? 'Patchbay' : next === 'layout' ? 'Layout' : 'Table'} Mode`)
   }
 
   /** Cmd+L: Table → Layout → Patchbay → Table, through only the modes that have something to show:
@@ -600,6 +625,9 @@ export default function SetupToolbar({
     'export-spreadsheet': handleExportSpreadsheet,
     'toggle-mode': () => void requestNextMode(),
     'toggle-patchbay-mode': requestPatchbayMode,
+    'mode-table': () => requestModeByKey('table'),
+    'mode-layout': () => requestModeByKey('layout'),
+    'mode-patchbay': () => requestModeByKey('patchbay'),
     'add-source': () => addItem(GENERIC_INSTRUMENT_TYPE),
     'next-band': () => {
       if (mode === 'table') setupStoreApi.getState().requestAddBand()
@@ -735,20 +763,35 @@ export default function SetupToolbar({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mode, selectedItemIds, selectedBlockIds, studioId, onOpenSettings, paneActive])
 
-  const modes: { mode: EditorMode; label: string; icon: typeof Table2; disabled?: boolean; title?: string }[] = [
-    { mode: 'table', label: 'Table', icon: Table2 },
+  const keyTitle = (id: string): string | undefined => (resolveKeybind(id) ? formatCombo(resolveKeybind(id)) : undefined)
+  const withKey = (text: string, id: string): string => (keyTitle(id) ? `${text} (${keyTitle(id)})` : text)
+  const modes: {
+    mode: EditorMode
+    label: string
+    icon: typeof Table2
+    disabled?: boolean
+    missing?: boolean
+    title?: string
+  }[] = [
+    { mode: 'table', label: 'Table', icon: Table2, title: keyTitle('mode-table') },
     {
       mode: 'layout',
       label: 'Layout',
       icon: LayoutDashboard,
       disabled: layoutPoppedOut,
-      title: layoutPoppedOut ? 'Open on your other display' : undefined
+      missing: layoutMissing && !layoutPoppedOut,
+      title: layoutPoppedOut
+        ? 'Open on your other display'
+        : layoutMissing
+          ? withKey('No room layout yet', 'mode-layout')
+          : keyTitle('mode-layout')
     },
     {
       mode: 'patchbay',
       label: 'Patchbay',
       icon: Cable,
-      title: resolveKeybind('toggle-patchbay-mode') ? formatCombo(resolveKeybind('toggle-patchbay-mode')) : undefined
+      missing: patchbayMissing,
+      title: patchbayMissing ? withKey('No patchbay drawing yet', 'mode-patchbay') : keyTitle('mode-patchbay')
     }
   ]
   const modeGroupTitle = resolveKeybind('toggle-mode') ? `Next mode: ${formatCombo(resolveKeybind('toggle-mode'))}` : undefined
@@ -901,8 +944,9 @@ export default function SetupToolbar({
             {modes.map((m) => (
               <button
                 key={m.mode}
-                className="rail-btn"
+                className={m.missing ? 'rail-btn mode-missing' : 'rail-btn'}
                 aria-pressed={mode === m.mode}
+                aria-description={m.missing ? m.title : undefined}
                 onClick={() => requestMode(m.mode)}
                 disabled={m.disabled}
                 title={m.title}
@@ -966,8 +1010,9 @@ export default function SetupToolbar({
                 {modes.map((m) => (
                   <button
                     key={m.mode}
-                    className="mode-tab"
+                    className={m.missing ? 'mode-tab mode-missing' : 'mode-tab'}
                     aria-pressed={mode === m.mode}
+                    aria-description={m.missing ? m.title : undefined}
                     onClick={() => requestMode(m.mode)}
                     disabled={m.disabled}
                     title={m.title}

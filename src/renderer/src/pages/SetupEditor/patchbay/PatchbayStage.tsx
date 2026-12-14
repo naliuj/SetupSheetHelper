@@ -775,7 +775,7 @@ export default function PatchbayStage({ studioId, stageRef, active, paneActive }
       )}
       {/* With no drawing there is nothing to draw on, so the upload card speaks alone. */}
       {patchbay !== 'none' && (
-        <div className="patchbay-hint">
+        <div className="canvas-hint">
           {draft?.mode === 'click'
             ? 'Click another jack to connect · Scroll or middle-drag to move around · Esc to cancel'
             : patchbay && points.length === 0

@@ -1229,19 +1229,7 @@ export default function LayoutStage({ studioId, stageRef, active, paneActive = t
           </label>
         </div>
       </div>
-      <div
-        hidden={layoutMissing}
-        style={{
-          position: 'absolute',
-          bottom: 8,
-          left: 8,
-          zIndex: 10,
-          fontSize: 12,
-          color: 'var(--color-text-dim)',
-          userSelect: 'none',
-          pointerEvents: 'none'
-        }}
-      >
+      <div className="canvas-hint" hidden={layoutMissing}>
         {markupOn && active
           ? markupTool === 'select'
             ? 'Select marks to move, resize or delete them · Right-drag to erase · Esc when done'

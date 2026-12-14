@@ -432,7 +432,8 @@ export async function exportSetupPdf(input: ExportSetupPdfInput): Promise<Export
   // option — read directly here rather than threading it through ExportSetupPdfInput, the same
   // way setupsRepo reads defaultVisibleColumns.
   const gridStyle = parsePdfGridStyle(getSetting(APP_SETTINGS_KEYS.pdfGridStyle))
-  const zebraStripes = parsePdfBoolSetting(getSetting(APP_SETTINGS_KEYS.pdfZebraStripes))
+  // On unless turned off in Settings (never-set reads as on).
+  const zebraStripes = getSetting(APP_SETTINGS_KEYS.pdfZebraStripes) !== '0'
   const headerShaded = parsePdfBoolSetting(getSetting(APP_SETTINGS_KEYS.pdfHeaderShaded))
   const accentColor = parsePdfAccentColor(getSetting(APP_SETTINGS_KEYS.pdfAccentColor))
   const dateFormat = parsePdfDateFormat(getSetting(APP_SETTINGS_KEYS.pdfDateFormat))
