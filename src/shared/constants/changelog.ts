@@ -495,5 +495,15 @@ export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
       'Buttons are softer and rounder across the app, and cards on the home screen have a colored badge, so studios, gear lists and setups are easy to tell apart. Settings › Keybinds shows a Mac keyboard that highlights every key with a shortcut: click a modifier key to see only its combos, or point at a key to see what it does.',
       'Removing bands until only one is left turns the setup back into a normal session with no band divider. The band’s name, start time, notes and color are kept, and come back when you add a second band. Folders on the home screen are now the same size as the cards around them.'
     ]
+  },
+  {
+    version: '1.27.0',
+    date: '2026-12-14',
+    highlights: [
+      'Manage setups, Manage studios and Manage presets now open folders in columns from left to right, like the Finder. The last column shows what you picked: a setup’s session date, engineer and artist, or what deleting a studio also deletes, with buttons to move, delete and more. Move to… files items in a folder without dragging, and ⌘-click or ⇧-click picks several at once.',
+      'Settings › Keybinds is now one table of every shortcut, grouped by category. Search by name, or press keys to find what a shortcut does, and show only the shortcuts you changed, the ones that clash, or the ones not set. Click a shortcut, or right-click its row, to change it; Esc cancels. The keyboard map opens from its own button, and clicking a key there finds its shortcut.',
+      '⌘1, ⌘2 and ⌘3 jump straight to Table, Layout and Patchbay Mode, and ⌘L still steps through them. The Layout and Patchbay buttons are grayed out when the studio has no room layout or patchbay yet. The zoom and Markup controls now sit on a solid panel, so they stay readable over a zoomed-in floor plan.',
+      'PDF exports now have zebra stripes unless you turn off Zebra striping in Settings › PDF Layout. Fix: in PDF notes, the space next to bold, italic, underlined or struck-through words is no longer lost.'
+    ]
   }
 ]
