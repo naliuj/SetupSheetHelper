@@ -15,6 +15,7 @@
     "dev:demo": "SETUP_SHEET_HELPER_USER_DATA=\"$HOME/Library/Application Support/Setup Sheet Helper (Demo)\" electron-vite dev",
     "dev:demo:clean": "node scripts/reset_demo_profile.cjs",
     "dev:demo:reset": "npm run dev:demo:clean && npm run dev:demo",
+    "seed:screenshots": "node scripts/seed_screenshot_data.mjs",
     "build": "electron-vite build",
     "build:unpack": "npm run build && electron-builder --dir",
     "build:mac": "npm run build && electron-builder --mac",
