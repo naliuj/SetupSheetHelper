@@ -1689,9 +1689,138 @@ button.picker-menu-row:focus-visible {
 }
 
 .manage-modal {
-  width: 900px;
+  width: 1000px;
+  max-width: 94vw;
   display: flex;
   flex-direction: column;
+}
+
+/* Manage setups / studios / presets: Finder-style column view (ManageItemsModal). Each open folder
+   adds a column; the last pane previews the selection and holds its actions. */
+.manage-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 8px;
+}
+
+.manage-folder-search {
+  width: 200px;
+}
+
+.manage-columns {
+  display: flex;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  overflow-x: auto;
+  height: 55vh;
+  min-height: 340px;
+}
+
+.manage-column {
+  width: 220px;
+  flex-shrink: 0;
+  border-right: 1px solid var(--color-border);
+  padding: 6px;
+  overflow-y: auto;
+}
+
+.manage-column.drop-target {
+  outline: 2px dashed var(--color-accent);
+  outline-offset: -2px;
+}
+
+.manage-column .folder-tree-row {
+  padding: 0;
+}
+
+.manage-column-select {
+  flex: 1;
+  min-width: 0;
+  padding: 6px 8px;
+  border-radius: var(--radius);
+}
+
+.manage-column-item {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding-left: 4px;
+  border-radius: var(--radius);
+  font-size: 13px;
+}
+
+.manage-column-item:hover {
+  background: var(--color-surface-alt);
+}
+
+.manage-column-item.selected {
+  background: color-mix(in srgb, var(--color-accent) 28%, transparent);
+}
+
+.manage-preview {
+  flex: 1;
+  min-width: 260px;
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  overflow-y: auto;
+}
+
+.manage-preview-head {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  text-align: center;
+}
+
+.manage-preview-title {
+  margin: 0;
+  font-size: 15px;
+  overflow-wrap: anywhere;
+}
+
+.manage-preview-details {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 6px 12px;
+  margin: 0;
+  font-size: 12px;
+}
+
+.manage-preview-details dt {
+  color: var(--color-text-dim);
+}
+
+.manage-preview-details dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.manage-preview-actions {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+.manage-pathbar {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+  margin-top: 12px;
+  font-size: 12px;
+  color: var(--color-text-dim);
+}
+
+.manage-pathbar-part {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
 }
 
 .manage-layout {
