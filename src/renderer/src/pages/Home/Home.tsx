@@ -277,7 +277,13 @@ export default function Home(): JSX.Element {
     kind: 'setup',
     id: s.id,
     folderId: s.folderId,
-    label: s.name
+    label: s.name,
+    icon: FileText,
+    details: [
+      { label: 'Session date', value: s.sessionDate ?? 'No date' },
+      ...(s.engineer ? [{ label: 'Engineer', value: s.engineer }] : []),
+      ...(s.artist ? [{ label: 'Artist', value: s.artist }] : [])
+    ]
   }))
 
   async function handleSetupItemMoveToFolder(_kind: string, id: number, folderId: number | null): Promise<void> {
